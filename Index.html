@@ -57,8 +57,8 @@
             </svg>
           </div>
           <div class="sb-brand-text">
-            <div class="sb-brand-title">Band Portal</div>
-            <div class="sb-brand-sub">Ekstrakurikuler Band Sekolah</div>
+            <div class="sb-brand-title">Portal Band Seven</div>
+            <div class="sb-brand-sub">SMKN 7 Baleendah</div>
           </div>
         </div>
 
@@ -683,17 +683,63 @@
             <div class="panel">
               <div class="panel-head">
                 <h2 class="panel-title">Daftar Anggota Band</h2>
-                <span class="badge badge-amber">Tahap 3</span>
+                <button type="button" class="btn btn-primary btn-sm" id="btnAddMember">
+                  + Tambah Anggota
+                </button>
               </div>
-              <div class="state-box">
-                <div class="state-title">
-                  Kerangka Halaman Manajemen Anggota
+              <div class="member-toolbar">
+                <div class="member-search">
+                  <label class="form-label" for="memberSearch">Cari nama</label>
+                  <input
+                    class="form-control"
+                    id="memberSearch"
+                    type="search"
+                    placeholder="Ketik nama anggota..."
+                    autocomplete="off"
+                  />
                 </div>
-                <div class="state-desc">
-                  Fitur tambah, ubah, hapus, dan tabel anggota (ID, nama, kelas,
-                  instrumen, grup band, kontak, status) akan diimplementasikan
-                  pada Tahap 3.
+                <div class="member-filters">
+                  <div class="form-group">
+                    <label class="form-label" for="memberClassFilter">Kelas</label>
+                    <select class="form-control" id="memberClassFilter">
+                      <option value="">Semua kelas</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="memberInstrumentFilter">Instrumen</label>
+                    <select class="form-control" id="memberInstrumentFilter">
+                      <option value="">Semua instrumen</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="memberBandFilter">Grup Band</label>
+                    <select class="form-control" id="memberBandFilter">
+                      <option value="">Semua grup</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="memberStatusFilter">Status</label>
+                    <select class="form-control" id="memberStatusFilter">
+                      <option value="">Semua status</option>
+                    </select>
+                  </div>
                 </div>
+              </div>
+              <div class="member-result-count" id="memberResultCount" aria-live="polite"></div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Nama</th>
+                      <th>Kelas</th>
+                      <th>Instrumen</th>
+                      <th>Grup Band</th>
+                      <th>Status</th>
+                      <th>Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="membersTableBody"></tbody>
+                </table>
               </div>
             </div>
           </section>

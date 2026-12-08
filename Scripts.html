@@ -137,6 +137,208 @@
       }
     };
 
+    /* Member Management */
+    function initializeMembers() {
+      var classes = ["X PPLG 1", "XI PPLG 1", "XII PPLG 1"];
+      var instruments = ["Vokal", "Gitar", "Bass", "Drum", "Keyboard"];
+      var bands = ["Seven Heartbeat", "Echo Harmony", "Rhythm Core"];
+      var statuses = ["Aktif", "Tidak Aktif"];
+      var memberData = [
+        { id: 1, name: "Alya Putri", className: "XII PPLG 1", instrument: "Vokal", band: "Seven Heartbeat", status: "Aktif" },
+        { id: 2, name: "Raka Pratama", className: "XII PPLG 1", instrument: "Gitar", band: "Seven Heartbeat", status: "Aktif" },
+        { id: 3, name: "Nadia Safitri", className: "XI PPLG 1", instrument: "Keyboard", band: "Echo Harmony", status: "Aktif" },
+        { id: 4, name: "Dimas Saputra", className: "XI PPLG 1", instrument: "Drum", band: "Echo Harmony", status: "Aktif" },
+        { id: 5, name: "Fajar Ramadhan", className: "X PPLG 1", instrument: "Bass", band: "Rhythm Core", status: "Aktif" },
+        { id: 6, name: "Sinta Maharani", className: "X PPLG 1", instrument: "Vokal", band: "Rhythm Core", status: "Tidak Aktif" },
+        { id: 7, name: "Reza Kurniawan", className: "XII PPLG 1", instrument: "Drum", band: "Seven Heartbeat", status: "Aktif" },
+        { id: 8, name: "Intan Permata", className: "XI PPLG 1", instrument: "Gitar", band: "Echo Harmony", status: "Aktif" }
+      ];
+      var searchInput = document.getElementById("memberSearch");
+      var classFilter = document.getElementById("memberClassFilter");
+      var instrumentFilter = document.getElementById("memberInstrumentFilter");
+      var bandFilter = document.getElementById("memberBandFilter");
+      var statusFilter = document.getElementById("memberStatusFilter");
+      var tableBody = document.getElementById("membersTableBody");
+      var resultCount = document.getElementById("memberResultCount");
+      var addButton = document.getElementById("btnAddMember");
+      if (!searchInput || !classFilter || !instrumentFilter || !bandFilter ||
+          !statusFilter || !tableBody || !resultCount || !addButton) return;
+
+      function populateFilter(select, options) {
+        options.forEach(function(option) {
+          var element = document.createElement("option");
+          element.value = option;
+          element.textContent = option;
+          select.appendChild(element);
+        });
+      }
+
+      populateFilter(classFilter, classes);
+      populateFilter(instrumentFilter, instruments);
+      populateFilter(bandFilter, bands);
+      populateFilter(statusFilter, statuses);
+
+      function renderMembers() {
+        var term = searchInput.value.trim().toLowerCase();
+        var selectedClass = classFilter.value;
+        var selectedInstrument = instrumentFilter.value;
+        var selectedBand = bandFilter.value;
+        var selectedStatus = statusFilter.value;
+        var filtered = memberData.filter(function(member) {
+          return member.name.toLowerCase().indexOf(term) !== -1 &&
+            (!selectedClass || member.className === selectedClass) &&
+            (!selectedInstrument || member.instrument === selectedInstrument) &&
+            (!selectedBand || member.band === selectedBand) &&
+            (!selectedStatus || member.status === selectedStatus);
+        });
+
+        resultCount.textContent = "Menampilkan " + filtered.length + " dari " +
+          memberData.length + " anggota";
+        if (!filtered.length) {
+          tableBody.innerHTML = '<tr><td colspan="6"><div class="state-box">' +
+            '<div class="state-title">Anggota tidak ditemukan</div>' +
+            '<div class="state-desc">Coba ubah kata pencarian atau filter yang dipilih.</div>' +
+            '</div></td></tr>';
+          return;
+        }
+
+        tableBody.innerHTML = filtered.map(function(member) {
+          var badgeClass = member.status === "Aktif" ? "badge-green" : "badge-gray";
+          return '<tr>' +
+            '<td>' + UI.escapeHtml(member.name) + '</td>' +
+            '<td>' + UI.escapeHtml(member.className) + '</td>' +
+            '<td>' + UI.escapeHtml(member.instrument) + '</td>' +
+            '<td>' + UI.escapeHtml(member.band) + '</td>' +
+            '<td><span class="badge ' + badgeClass + '">' + UI.escapeHtml(member.status) + '</span></td>' +
+            '<td><div class="member-actions">' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-member-action="edit" data-member-id="' + member.id + '">Edit</button>' +
+              '<button type="button" class="btn btn-danger btn-sm" data-member-action="delete" data-member-id="' + member.id + '">Hapus</button>' +
+            '</div></td>' +
+          '</tr>';
+        }).join("");
+      }
+
+      function buildOptions(options, selected) {
+        return options.map(function(option) {
+          var isSelected = option === selected ? " selected" : "";
+          return '<option value="' + UI.escapeHtml(option) + '"' + isSelected + '>' +
+            UI.escapeHtml(option) + '</option>';
+        }).join("");
+      }
+
+      function openMemberForm(member) {
+        var isEditing = !!member;
+        var title = isEditing ? "Edit Anggota" : "Tambah Anggota";
+        var formHtml =
+          '<form id="memberForm">' +
+            '<div class="member-form-grid">' +
+              '<div class="form-group member-form-wide">' +
+                '<label class="form-label" for="memberName">Nama</label>' +
+                '<input class="form-control" id="memberName" name="name" type="text" maxlength="80" required value="' +
+                  UI.escapeHtml(isEditing ? member.name : "") + '">' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label class="form-label" for="memberClass">Kelas</label>' +
+                '<select class="form-control" id="memberClass" name="className" required>' +
+                  '<option value="">Pilih kelas</option>' +
+                  buildOptions(classes, isEditing ? member.className : "") +
+                '</select>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label class="form-label" for="memberInstrument">Instrumen</label>' +
+                '<select class="form-control" id="memberInstrument" name="instrument" required>' +
+                  '<option value="">Pilih instrumen</option>' +
+                  buildOptions(instruments, isEditing ? member.instrument : "") +
+                '</select>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label class="form-label" for="memberBand">Grup Band</label>' +
+                '<select class="form-control" id="memberBand" name="band" required>' +
+                  '<option value="">Pilih grup band</option>' +
+                  buildOptions(bands, isEditing ? member.band : "") +
+                '</select>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label class="form-label" for="memberStatus">Status</label>' +
+                '<select class="form-control" id="memberStatus" name="status" required>' +
+                  '<option value="">Pilih status</option>' +
+                  buildOptions(statuses, isEditing ? member.status : "") +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+            '<div class="member-form-actions">' +
+              '<button type="button" class="btn btn-ghost" id="btnCancelMember">Batal</button>' +
+              '<button type="submit" class="btn btn-primary">' + (isEditing ? "Simpan Perubahan" : "Simpan Anggota") + '</button>' +
+            '</div>' +
+          '</form>';
+
+        UI.openModal(title, formHtml);
+        document.getElementById("btnCancelMember").addEventListener("click", UI.closeModal);
+        document.getElementById("memberForm").addEventListener("submit", function(event) {
+          event.preventDefault();
+          var form = event.currentTarget;
+          var updatedMember = {
+            name: form.elements.namedItem("name").value.trim(),
+            className: form.elements.namedItem("className").value,
+            instrument: form.elements.namedItem("instrument").value,
+            band: form.elements.namedItem("band").value,
+            status: form.elements.namedItem("status").value
+          };
+          if (!updatedMember.name) {
+            UI.toast("Nama anggota wajib diisi.", "error");
+            form.elements.namedItem("name").focus();
+            return;
+          }
+          if (isEditing) {
+            var existing = memberData.find(function(item) { return item.id === member.id; });
+            if (!existing) {
+              UI.toast("Data anggota tidak ditemukan.", "error");
+              UI.closeModal();
+              return;
+            }
+            Object.assign(existing, updatedMember);
+          } else {
+            var nextId = memberData.reduce(function(maxId, item) {
+              return Math.max(maxId, item.id);
+            }, 0) + 1;
+            updatedMember.id = nextId;
+            memberData.push(updatedMember);
+          }
+          UI.closeModal();
+          renderMembers();
+          UI.toast(isEditing ? "Data anggota berhasil diperbarui." : "Anggota berhasil ditambahkan.", "success");
+        });
+      }
+
+      addButton.addEventListener("click", function() {
+        openMemberForm(null);
+      });
+      tableBody.addEventListener("click", function(event) {
+        var actionButton = event.target.closest("button[data-member-action]");
+        if (!actionButton) return;
+        var id = Number(actionButton.getAttribute("data-member-id"));
+        var member = memberData.find(function(item) { return item.id === id; });
+        if (!member) {
+          UI.toast("Data anggota tidak ditemukan.", "error");
+          return;
+        }
+        if (actionButton.getAttribute("data-member-action") === "edit") {
+          openMemberForm(member);
+        } else if (actionButton.getAttribute("data-member-action") === "delete" &&
+                   window.confirm('Hapus anggota "' + member.name + '"?')) {
+          memberData = memberData.filter(function(item) { return item.id !== id; });
+          renderMembers();
+          UI.toast("Anggota berhasil dihapus.", "success");
+        }
+      });
+
+      searchInput.addEventListener("input", renderMembers);
+      [classFilter, instrumentFilter, bandFilter, statusFilter].forEach(function(select) {
+        select.addEventListener("change", renderMembers);
+      });
+      renderMembers();
+    }
+
     /* Init */
     window.addEventListener("DOMContentLoaded", function() {
       try {
@@ -148,6 +350,7 @@
       syncThemeButton();
       updateClockAndGreeting();
       setInterval(updateClockAndGreeting, 1000);
+      initializeMembers();
 
       var startView = "dashboard";
       try {
