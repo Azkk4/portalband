@@ -17,6 +17,7 @@
 
     function closeMobileSidebar() {
       document.body.classList.remove("sidebar-open");
+      if (btnToggle) btnToggle.setAttribute("aria-expanded", "false");
     }
 
     function showView(id) {
@@ -62,7 +63,8 @@
     var btnToggle = document.getElementById("btnToggleSidebar");
     if (btnToggle) {
       btnToggle.addEventListener("click", function() {
-        document.body.classList.toggle("sidebar-open");
+        var isOpen = document.body.classList.toggle("sidebar-open");
+        btnToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
       });
     }
 
@@ -70,6 +72,12 @@
     if (backdrop) {
       backdrop.addEventListener("click", closeMobileSidebar);
     }
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Escape") closeMobileSidebar();
+    });
+    window.addEventListener("resize", function() {
+      if (window.innerWidth >= 1024) closeMobileSidebar();
+    });
 
     /* Theme Toggle */
     function syncThemeButton() {
