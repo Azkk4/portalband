@@ -792,6 +792,9 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
   }
+  .band-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .member-filters .form-group {
     min-width: 0;
     margin-bottom: 0;
@@ -884,6 +887,9 @@
   @media (max-width: 640px) {
     .member-filters,
     .member-form-grid {
+      grid-template-columns: 1fr;
+    }
+    .band-filters {
       grid-template-columns: 1fr;
     }
     .member-sub-mobile {

@@ -775,17 +775,95 @@
             data-title="Manajemen Grup Band"
             data-sub="Daftar grup band dan komposisi anggota tiap grup"
           >
+            <div class="view-head">
+              <div class="live-strip">
+                <span class="live-dot"></span>
+                <span id="bandSummaryStrip">Memuat ringkasan grup band...</span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                id="btnAddBand"
+                disabled
+                title="Perubahan ke Google Sheets belum diaktifkan"
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Tambah Grup Band</span>
+              </button>
+            </div>
+
+            <div class="panel mb-3">
+              <div class="member-toolbar">
+                <div class="member-search">
+                  <label class="form-label" for="bandSearch">Pencarian</label>
+                  <div class="member-search-wrap">
+                    <span class="member-search-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                      </svg>
+                    </span>
+                    <input
+                      class="form-control member-search-input"
+                      id="bandSearch"
+                      type="search"
+                      placeholder="Cari nama atau deskripsi band..."
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+                <div class="member-filters band-filters">
+                  <div class="form-group">
+                    <label class="form-label" for="bandStatusFilter">Status</label>
+                    <select class="form-control" id="bandStatusFilter">
+                      <option value="">Semua status</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="bandMemberCountFilter">Jumlah Anggota</label>
+                    <select class="form-control" id="bandMemberCountFilter">
+                      <option value="">Semua jumlah</option>
+                      <option value="has-members">Ada anggota</option>
+                      <option value="no-members">Belum ada anggota</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="member-toolbar-foot">
+                <span class="badge badge-indigo" id="bandResultCount" aria-live="polite">0 grup band</span>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnResetBandFilters">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="1 4 1 10 7 10" />
+                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                  </svg>
+                  <span>Reset Filter</span>
+                </button>
+              </div>
+            </div>
+
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Daftar Grup Band</h2>
-                <span class="badge badge-amber">Tahap 3</span>
-              </div>
-              <div class="state-box">
-                <div class="state-title">Kerangka Halaman Grup Band</div>
-                <div class="state-desc">
-                  Pengelolaan daftar grup band, informasi grup, dan komposisi
-                  anggota per grup akan diimplementasikan pada Tahap 3.
+                <div>
+                  <h2 class="panel-title">Daftar Grup Band</h2>
+                  <div class="panel-sub">Grup band dan jumlah anggota yang terhubung</div>
                 </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>No</th>
+                      <th>Nama Band</th>
+                      <th>Deskripsi</th>
+                      <th>Jumlah Anggota</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bandsTableBody"></tbody>
+                </table>
               </div>
             </div>
           </section>

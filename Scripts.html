@@ -161,6 +161,8 @@
       if (!searchInput || !classFilter || !instrumentFilter || !bandFilter ||
           !statusFilter || !tableBody || !resultCount || !addButton) return;
 
+      var bandView = initializeBandView();
+
       addButton.disabled = true;
       addButton.title = "Perubahan ke Google Sheets belum diaktifkan";
 
@@ -176,6 +178,7 @@
         if (summaryStrip) summaryStrip.textContent = "Memuat anggota dan grup band...";
         resultCount.textContent = "Memuat data...";
         tableBody.innerHTML = '<tr><td colspan="6">' + UI.renderSkeleton(3) + "</td></tr>";
+        bandView.setLoadingState();
       }
 
       function setErrorState(error) {
@@ -190,6 +193,7 @@
           description: message,
           retryFn: "reloadPortalData()"
         }) + "</td></tr>";
+        bandView.setErrorState(error);
       }
 
       function valueAsString(value) {
@@ -373,6 +377,7 @@
           return member.status;
         })).map(function(value) { return { value: value, label: value }; }));
         renderMembers();
+        bandView.setData(bands, members);
       }
 
       function loadPortalData() {
@@ -405,6 +410,160 @@
       });
 
       loadPortalData();
+    }
+
+    function initializeBandView() {
+      var searchInput = document.getElementById("bandSearch");
+      var statusFilter = document.getElementById("bandStatusFilter");
+      var memberCountFilter = document.getElementById("bandMemberCountFilter");
+      var resultCount = document.getElementById("bandResultCount");
+      var summaryStrip = document.getElementById("bandSummaryStrip");
+      var tableBody = document.getElementById("bandsTableBody");
+      var resetButton = document.getElementById("btnResetBandFilters");
+      var addButton = document.getElementById("btnAddBand");
+      var bands = [];
+      var members = [];
+      var dataLoaded = false;
+
+      if (!searchInput || !statusFilter || !memberCountFilter ||
+          !resultCount || !summaryStrip || !tableBody || !resetButton || !addButton) {
+        return {
+          setLoadingState: function() {},
+          setErrorState: function() {},
+          setData: function() {}
+        };
+      }
+
+      addButton.disabled = true;
+      addButton.title = "Pengelolaan grup band belum tersedia";
+
+      function setLoadingState() {
+        dataLoaded = false;
+        summaryStrip.textContent = "Memuat ringkasan grup band...";
+        resultCount.textContent = "Memuat data...";
+        tableBody.innerHTML = '<tr><td colspan="5">' + UI.renderSkeleton(3) + "</td></tr>";
+      }
+
+      function setErrorState(error) {
+        dataLoaded = false;
+        summaryStrip.textContent = "Data grup band gagal dimuat.";
+        resultCount.textContent = "Data tidak tersedia";
+        var message = error && error.message
+          ? String(error.message)
+          : "Periksa koneksi Google Sheets, lalu coba lagi.";
+        tableBody.innerHTML = '<tr><td colspan="5">' + UI.renderErrorState({
+          title: "Gagal memuat grup band",
+          description: message,
+          retryFn: "reloadPortalData()"
+        }) + "</td></tr>";
+      }
+
+      function populateStatusFilter() {
+        var values = [];
+        bands.forEach(function(band) {
+          if (band.status && values.indexOf(band.status) === -1) values.push(band.status);
+        });
+        values.sort(function(a, b) { return a.localeCompare(b, "id"); });
+        statusFilter.textContent = "";
+        var placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Semua status";
+        statusFilter.appendChild(placeholder);
+        values.forEach(function(value) {
+          var option = document.createElement("option");
+          option.value = value;
+          option.textContent = value;
+          statusFilter.appendChild(option);
+        });
+      }
+
+      function renderBands() {
+        if (!dataLoaded) return;
+        var term = searchInput.value.trim().toLowerCase();
+        var selectedStatus = statusFilter.value;
+        var selectedMemberCount = memberCountFilter.value;
+        var hasActiveFilter = !!(term || selectedStatus || selectedMemberCount);
+        var memberCounts = Object.create(null);
+
+        bands.forEach(function(band) {
+          if (band.bandId) memberCounts[band.bandId] = 0;
+        });
+        members.forEach(function(member) {
+          if (member.bandId && Object.prototype.hasOwnProperty.call(memberCounts, member.bandId)) {
+            memberCounts[member.bandId] += 1;
+          }
+        });
+
+        var activeCount = bands.filter(function(band) {
+          return band.status.toLowerCase() === "aktif";
+        }).length;
+        if (summaryStrip) {
+          summaryStrip.textContent = bands.length + " total grup · " + activeCount +
+            " aktif · " + (bands.length - activeCount) + " tidak aktif";
+        }
+        resetButton.classList.toggle("hidden", !hasActiveFilter);
+
+        var filtered = bands.filter(function(band) {
+          var searchText = (band.name + " " + band.description).toLowerCase();
+          var count = band.bandId && Object.prototype.hasOwnProperty.call(memberCounts, band.bandId)
+            ? memberCounts[band.bandId]
+            : 0;
+          return searchText.indexOf(term) !== -1 &&
+            (!selectedStatus || band.status === selectedStatus) &&
+            (!selectedMemberCount ||
+              (selectedMemberCount === "has-members" ? count > 0 : count === 0));
+        });
+        resultCount.textContent = "Menampilkan " + filtered.length + " dari " + bands.length + " grup band";
+
+        if (!filtered.length) {
+          tableBody.innerHTML = '<tr><td colspan="5">' + UI.renderEmptyState({
+            icon: "band",
+            title: hasActiveFilter ? "Grup band tidak ditemukan" : "Belum ada data grup band",
+            description: hasActiveFilter
+              ? "Tidak ada grup band yang cocok dengan pencarian atau filter saat ini."
+              : "Belum ada data grup band pada Google Sheets."
+          }) + "</td></tr>";
+          return;
+        }
+
+        tableBody.innerHTML = filtered.map(function(band, index) {
+          var memberCount = band.bandId && Object.prototype.hasOwnProperty.call(memberCounts, band.bandId)
+            ? memberCounts[band.bandId]
+            : 0;
+          var status = band.status || "Tanpa status";
+          return '<tr>' +
+            '<td>' + (index + 1) + '</td>' +
+            '<td><div class="member-name-text">' + UI.escapeHtml(band.name || "Tanpa nama") + '</div></td>' +
+            '<td>' + UI.escapeHtml(band.description || "—") + '</td>' +
+            '<td><span class="badge badge-indigo">' + memberCount + '</span></td>' +
+            '<td>' + UI.badge(status, status.toLowerCase() === "aktif" ? "green" : "gray") + '</td>' +
+          '</tr>';
+        }).join("");
+      }
+
+      function setData(nextBands, nextMembers) {
+        bands = nextBands;
+        members = nextMembers;
+        dataLoaded = true;
+        populateStatusFilter();
+        renderBands();
+      }
+
+      searchInput.addEventListener("input", renderBands);
+      statusFilter.addEventListener("change", renderBands);
+      memberCountFilter.addEventListener("change", renderBands);
+      resetButton.addEventListener("click", function() {
+        searchInput.value = "";
+        statusFilter.value = "";
+        memberCountFilter.value = "";
+        renderBands();
+      });
+
+      return {
+        setLoadingState: setLoadingState,
+        setErrorState: setErrorState,
+        setData: setData
+      };
     }
 
     /* Init */
