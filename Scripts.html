@@ -1,0 +1,166 @@
+<script>
+  /**
+   * Scripts.html
+   * Navigasi, Sidebar, Tema, Live Clock, dan State Dasar (Tahap 2: UI Foundation).
+   */
+  (function() {
+    "use strict";
+
+    var KEY_VIEW = "band_last_view";
+    var KEY_COL = "band_sidebar_collapsed";
+    var KEY_THEME = "band_theme";
+
+    var views = document.querySelectorAll(".app-view");
+    var navItems = document.querySelectorAll(".sb-item[data-view]");
+    var titleEl = document.getElementById("pageTitle");
+    var subEl = document.getElementById("pageSub");
+
+    function closeMobileSidebar() {
+      document.body.classList.remove("sidebar-open");
+    }
+
+    function showView(id) {
+      var target = document.getElementById("view-" + id);
+      if (!target) {
+        id = "dashboard";
+        target = document.getElementById("view-dashboard");
+      }
+      views.forEach(function(v) {
+        v.classList.toggle("active", v === target);
+      });
+      navItems.forEach(function(btn) {
+        btn.classList.toggle("active", btn.getAttribute("data-view") === id);
+      });
+      if (titleEl) titleEl.textContent = target.getAttribute("data-title") || "Dashboard";
+      if (subEl) subEl.textContent = target.getAttribute("data-sub") || "";
+      try {
+        localStorage.setItem(KEY_VIEW, id);
+      } catch (e) {}
+      closeMobileSidebar();
+      window.scrollTo(0, 0);
+    }
+    window.showView = showView;
+
+    document.addEventListener("click", function(e) {
+      var trigger = e.target.closest("[data-view],[data-goto]");
+      if (!trigger) return;
+      var targetView = trigger.getAttribute("data-view") || trigger.getAttribute("data-goto");
+      if (targetView) showView(targetView);
+    });
+
+    /* Sidebar Collapse & Mobile Drawer */
+    var btnCollapse = document.getElementById("btnCollapseSidebar");
+    if (btnCollapse) {
+      btnCollapse.addEventListener("click", function() {
+        var collapsed = document.body.classList.toggle("sidebar-collapsed");
+        try {
+          localStorage.setItem(KEY_COL, collapsed ? "1" : "0");
+        } catch (e) {}
+      });
+    }
+
+    var btnToggle = document.getElementById("btnToggleSidebar");
+    if (btnToggle) {
+      btnToggle.addEventListener("click", function() {
+        document.body.classList.toggle("sidebar-open");
+      });
+    }
+
+    var backdrop = document.getElementById("sidebarBackdrop");
+    if (backdrop) {
+      backdrop.addEventListener("click", closeMobileSidebar);
+    }
+
+    /* Theme Toggle */
+    function syncThemeButton() {
+      var current = document.documentElement.getAttribute("data-theme") || "light";
+      var btn = document.getElementById("btnTheme");
+      if (!btn || typeof UI === "undefined") return;
+      btn.innerHTML = current === "dark" ? UI.icon("sun", 16) : UI.icon("moon", 16);
+      btn.title = current === "dark" ? "Ganti ke Mode Terang" : "Ganti ke Mode Gelap";
+    }
+
+    window.toggleBandTheme = function() {
+      var current = document.documentElement.getAttribute("data-theme") || "light";
+      var next = current === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem(KEY_THEME, next);
+      } catch (e) {}
+      syncThemeButton();
+    };
+
+    /* Live Clock & Greeting */
+    function updateClockAndGreeting() {
+      var now = new Date();
+      var timeEl = document.getElementById("liveClock");
+      var dateEl = document.getElementById("liveDate");
+      if (timeEl) {
+        timeEl.textContent = new Intl.DateTimeFormat("id-ID", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        }).format(now).replace(/\./g, ":");
+      }
+      if (dateEl) {
+        dateEl.textContent = new Intl.DateTimeFormat("id-ID", {
+          timeZone: "Asia/Jakarta",
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        }).format(now);
+      }
+
+      var greetEl = document.getElementById("dashGreeting");
+      if (greetEl) {
+        var hour = Number(new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          hour12: false
+        }).format(now));
+        var sapaan = "Selamat datang";
+        if (hour >= 4 && hour < 11) sapaan = "Selamat pagi";
+        else if (hour >= 11 && hour < 15) sapaan = "Selamat siang";
+        else if (hour >= 15 && hour < 19) sapaan = "Selamat sore";
+        else sapaan = "Selamat malam";
+        greetEl.textContent = sapaan + ", Anggota & Pengurus Band!";
+      }
+    }
+
+    window.refreshUiFoundation = function() {
+      updateClockAndGreeting();
+      if (typeof UI !== "undefined") {
+        UI.toast("Tampilan UI Foundation diperbarui.", "info");
+      }
+    };
+
+    /* Init */
+    window.addEventListener("DOMContentLoaded", function() {
+      try {
+        if (localStorage.getItem(KEY_COL) === "1") {
+          document.body.classList.add("sidebar-collapsed");
+        }
+      } catch (e) {}
+
+      syncThemeButton();
+      updateClockAndGreeting();
+      setInterval(updateClockAndGreeting, 1000);
+
+      var startView = "dashboard";
+      try {
+        startView = localStorage.getItem(KEY_VIEW) || "dashboard";
+      } catch (e) {}
+      showView(startView);
+
+      var preloader = document.getElementById("appPreloader");
+      if (preloader) {
+        setTimeout(function() {
+          preloader.classList.add("hide");
+        }, 180);
+      }
+    });
+  })();
+</script>
