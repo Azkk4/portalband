@@ -54,6 +54,16 @@ function getBands() {
 }
 
 /**
+ * Mengambil data anggota dan grup band dalam satu permintaan.
+ */
+function getPortalData() {
+  return {
+    members: getMembers(),
+    bands: getBands(),
+  };
+}
+
+/**
  * Fungsi pengujian koneksi database.
  */
 function testDatabaseConnection() {
