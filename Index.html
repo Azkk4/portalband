@@ -680,23 +680,33 @@
             data-title="Manajemen Anggota"
             data-sub="Daftar anggota, instrumen, kelas &amp; status keanggotaan"
           >
-            <div class="panel">
-              <div class="panel-head">
-                <h2 class="panel-title">Daftar Anggota Band</h2>
-                <button type="button" class="btn btn-primary btn-sm" id="btnAddMember">
-                  + Tambah Anggota
-                </button>
+            <div class="view-head">
+              <div class="live-strip">
+                <span class="live-dot"></span>
+                <span id="memberSummaryStrip">Memuat ringkasan anggota...</span>
               </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddMember">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>Tambah Anggota</span>
+              </button>
+            </div>
+
+            <div class="panel mb-3">
               <div class="member-toolbar">
                 <div class="member-search">
-                  <label class="form-label" for="memberSearch">Cari nama</label>
-                  <input
-                    class="form-control"
-                    id="memberSearch"
-                    type="search"
-                    placeholder="Ketik nama anggota..."
-                    autocomplete="off"
-                  />
+                  <label class="form-label" for="memberSearch">Pencarian</label>
+                  <div class="member-search-wrap">
+                    <span class="member-search-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </span>
+                    <input
+                      class="form-control member-search-input"
+                      id="memberSearch"
+                      type="search"
+                      placeholder="Cari nama anggota..."
+                      autocomplete="off"
+                    />
+                  </div>
                 </div>
                 <div class="member-filters">
                   <div class="form-group">
@@ -725,17 +735,32 @@
                   </div>
                 </div>
               </div>
-              <div class="member-result-count" id="memberResultCount" aria-live="polite"></div>
+              <div class="member-toolbar-foot">
+                <span class="badge badge-indigo" id="memberResultCount" aria-live="polite">0 anggota</span>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnResetMemberFilters">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                  <span>Reset Filter</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Daftar Anggota Band</h2>
+                  <div class="panel-sub">Data anggota aktif &amp; nonaktif ekstrakurikuler band</div>
+                </div>
+              </div>
               <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table member-table">
                   <thead>
                     <tr>
-                      <th>Nama</th>
+                      <th>Anggota</th>
                       <th>Kelas</th>
                       <th>Instrumen</th>
                       <th>Grup Band</th>
                       <th>Status</th>
-                      <th>Aksi</th>
+                      <th style="text-align:right;">Aksi</th>
                     </tr>
                   </thead>
                   <tbody id="membersTableBody"></tbody>

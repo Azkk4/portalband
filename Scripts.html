@@ -160,6 +160,9 @@
       var statusFilter = document.getElementById("memberStatusFilter");
       var tableBody = document.getElementById("membersTableBody");
       var resultCount = document.getElementById("memberResultCount");
+      var summaryStrip = document.getElementById("memberSummaryStrip");
+      var resetButton = document.getElementById("btnResetMemberFilters");
+      var navBadge = document.getElementById("navCountAnggota");
       var addButton = document.getElementById("btnAddMember");
       if (!searchInput || !classFilter || !instrumentFilter || !bandFilter ||
           !statusFilter || !tableBody || !resultCount || !addButton) return;
@@ -173,6 +176,13 @@
         });
       }
 
+      function getInitials(name) {
+        var parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+        if (!parts.length) return "?";
+        if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+        return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+      }
+
       populateFilter(classFilter, classes);
       populateFilter(instrumentFilter, instruments);
       populateFilter(bandFilter, bands);
@@ -184,6 +194,20 @@
         var selectedInstrument = instrumentFilter.value;
         var selectedBand = bandFilter.value;
         var selectedStatus = statusFilter.value;
+        var hasActiveFilter = !!(term || selectedClass || selectedInstrument || selectedBand || selectedStatus);
+
+        var activeCount = memberData.filter(function(m) { return m.status === "Aktif"; }).length;
+        var inactiveCount = memberData.length - activeCount;
+        if (summaryStrip) {
+          summaryStrip.textContent = memberData.length + " total anggota · " + activeCount + " aktif · " + inactiveCount + " tidak aktif";
+        }
+        if (navBadge) {
+          navBadge.textContent = String(memberData.length);
+        }
+        if (resetButton) {
+          resetButton.classList.toggle("hidden", !hasActiveFilter);
+        }
+
         var filtered = memberData.filter(function(member) {
           return member.name.toLowerCase().indexOf(term) !== -1 &&
             (!selectedClass || member.className === selectedClass) &&
@@ -192,27 +216,45 @@
             (!selectedStatus || member.status === selectedStatus);
         });
 
-        resultCount.textContent = "Menampilkan " + filtered.length + " dari " +
-          memberData.length + " anggota";
+        resultCount.textContent = "Menampilkan " + filtered.length + " dari " + memberData.length + " anggota";
         if (!filtered.length) {
-          tableBody.innerHTML = '<tr><td colspan="6"><div class="state-box">' +
-            '<div class="state-title">Anggota tidak ditemukan</div>' +
-            '<div class="state-desc">Coba ubah kata pencarian atau filter yang dipilih.</div>' +
-            '</div></td></tr>';
+          tableBody.innerHTML = '<tr><td colspan="6">' + UI.renderEmptyState({
+            icon: "users",
+            title: "Anggota tidak ditemukan",
+            description: hasActiveFilter
+              ? "Tidak ada anggota yang cocok dengan pencarian atau filter saat ini."
+              : "Belum ada data anggota terdaftar.",
+            actionHtml: hasActiveFilter
+              ? '<button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById(\'btnResetMemberFilters\').click()">Reset Filter</button>'
+              : ""
+          }) + "</td></tr>";
           return;
         }
 
         tableBody.innerHTML = filtered.map(function(member) {
-          var badgeClass = member.status === "Aktif" ? "badge-green" : "badge-gray";
+          var statusBadge = UI.badge(member.status, member.status === "Aktif" ? "green" : "gray");
+          var instrumentBadge = UI.badge(member.instrument, "indigo");
           return '<tr>' +
-            '<td>' + UI.escapeHtml(member.name) + '</td>' +
-            '<td>' + UI.escapeHtml(member.className) + '</td>' +
-            '<td>' + UI.escapeHtml(member.instrument) + '</td>' +
+            '<td>' +
+              '<div class="member-name-cell">' +
+                '<span class="member-avatar" aria-hidden="true">' + UI.escapeHtml(getInitials(member.name)) + '</span>' +
+                '<div>' +
+                  '<div class="member-name-text">' + UI.escapeHtml(member.name) + '</div>' +
+                  '<div class="member-sub-mobile">' + UI.escapeHtml(member.className) + '</div>' +
+                '</div>' +
+              '</div>' +
+            '</td>' +
+            '<td><span class="member-class-pill">' + UI.escapeHtml(member.className) + '</span></td>' +
+            '<td>' + instrumentBadge + '</td>' +
             '<td>' + UI.escapeHtml(member.band) + '</td>' +
-            '<td><span class="badge ' + badgeClass + '">' + UI.escapeHtml(member.status) + '</span></td>' +
+            '<td>' + statusBadge + '</td>' +
             '<td><div class="member-actions">' +
-              '<button type="button" class="btn btn-ghost btn-sm" data-member-action="edit" data-member-id="' + member.id + '">Edit</button>' +
-              '<button type="button" class="btn btn-danger btn-sm" data-member-action="delete" data-member-id="' + member.id + '">Hapus</button>' +
+              '<button type="button" class="btn btn-ghost btn-sm" data-member-action="edit" data-member-id="' + member.id + '" title="Edit anggota">' +
+                UI.icon("edit", 14) + '<span class="btn-label">Edit</span>' +
+              '</button>' +
+              '<button type="button" class="btn btn-danger btn-sm" data-member-action="delete" data-member-id="' + member.id + '" title="Hapus anggota">' +
+                UI.icon("trash", 14) + '<span class="btn-label">Hapus</span>' +
+              '</button>' +
             '</div></td>' +
           '</tr>';
         }).join("");
@@ -324,13 +366,32 @@
         }
         if (actionButton.getAttribute("data-member-action") === "edit") {
           openMemberForm(member);
-        } else if (actionButton.getAttribute("data-member-action") === "delete" &&
-                   window.confirm('Hapus anggota "' + member.name + '"?')) {
-          memberData = memberData.filter(function(item) { return item.id !== id; });
-          renderMembers();
-          UI.toast("Anggota berhasil dihapus.", "success");
+        } else if (actionButton.getAttribute("data-member-action") === "delete") {
+          UI.confirm({
+            title: "Hapus Anggota",
+            message: 'Yakin ingin menghapus anggota "' + member.name + '" (' + member.className + ')? Tindakan ini akan menghapus data dari daftar saat ini.',
+            confirmText: "Ya, Hapus",
+            cancelText: "Batal",
+            danger: true,
+            onConfirm: function() {
+              memberData = memberData.filter(function(item) { return item.id !== id; });
+              renderMembers();
+              UI.toast("Anggota berhasil dihapus.", "success");
+            }
+          });
         }
       });
+
+      if (resetButton) {
+        resetButton.addEventListener("click", function() {
+          searchInput.value = "";
+          classFilter.value = "";
+          instrumentFilter.value = "";
+          bandFilter.value = "";
+          statusFilter.value = "";
+          renderMembers();
+        });
+      }
 
       searchInput.addEventListener("input", renderMembers);
       [classFilter, instrumentFilter, bandFilter, statusFilter].forEach(function(select) {
