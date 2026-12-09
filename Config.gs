@@ -4,13 +4,16 @@ const CONFIG = {
   SHEETS: {
     MEMBERS: "Anggota",
     BANDS: "GrupBand",
+    SCHEDULES: "JadwalLatihan",
   },
 
   MAX_BAND_DESCRIPTION_LENGTH: 1000,
+  MAX_SCHEDULE_TEXT_LENGTH: 1000,
 
   ENUMS: {
     MEMBER_INSTRUMENTS: [],
     MEMBER_STATUSES: [],
     BAND_STATUSES: [],
+    SCHEDULE_STATUSES: ["Terjadwal", "Selesai", "Dibatalkan"],
   },
 };

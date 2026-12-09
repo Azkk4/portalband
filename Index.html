@@ -875,19 +875,7 @@
             data-title="Jadwal Latihan"
             data-sub="Agenda latihan rutin grup band beserta waktu, lokasi &amp; materi"
           >
-            <div class="panel">
-              <div class="panel-head">
-                <h2 class="panel-title">Jadwal Latihan Band</h2>
-                <span class="badge badge-amber">Tahap 3</span>
-              </div>
-              <div class="state-box">
-                <div class="state-title">Kerangka Halaman Jadwal Latihan</div>
-                <div class="state-desc">
-                  Pengelolaan jadwal latihan (grup, tanggal, waktu, lokasi, dan
-                  materi latihan) akan diimplementasikan pada Tahap 3.
-                </div>
-              </div>
-            </div>
+            <?!= include('JadwalLatihan'); ?>
           </section>
 
           <section
@@ -1016,6 +1004,8 @@
     <!-- Toast Container -->
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <?!= include('Components'); ?> <?!= include('Scripts'); ?>
+    <?!= include('Components'); ?>
+    <?!= include('JadwalLatihanScripts'); ?>
+    <?!= include('Scripts'); ?>
   </body>
 </html>

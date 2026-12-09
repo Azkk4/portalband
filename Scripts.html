@@ -32,6 +32,9 @@
       navItems.forEach(function(btn) {
         btn.classList.toggle("active", btn.getAttribute("data-view") === id);
       });
+      if (id === "latihan" && window.JadwalLatihanModule) {
+        window.JadwalLatihanModule.onShow();
+      }
       if (titleEl) titleEl.textContent = target.getAttribute("data-title") || "Dashboard";
       if (subEl) subEl.textContent = target.getAttribute("data-sub") || "";
       try {
@@ -1078,6 +1081,7 @@
       updateClockAndGreeting();
       setInterval(updateClockAndGreeting, 1000);
       initializeMembers();
+      if (window.JadwalLatihanModule) window.JadwalLatihanModule.initialize();
 
       var startView = "dashboard";
       try {

@@ -410,6 +410,16 @@ Informasi jadwal:
 - Materi atau lagu.
 - Catatan evaluasi.
 
+#### Implementasi Jadwal Latihan Portal Band Seven
+
+- Setiap record mewakili satu sesi pada tanggal tertentu; jadwal tidak berulang mingguan.
+- Sheet `JadwalLatihan` menggunakan header: `JadwalID`, `BandID`, `Tanggal`, `JamMulai`, `JamSelesai`, `Lokasi`, `Materi`, `Keterangan`, `Status`, `CreatedAt`, `UpdatedAt`.
+- `BandID` merujuk ke `GrupBand.BandID`; ID dan timestamp dikelola backend.
+- Status yang diizinkan: `Terjadwal`, `Selesai`, dan `Dibatalkan`.
+- Jam selesai harus lebih besar dari jam mulai. Jadwal aktif untuk band dan tanggal yang sama tidak boleh beririsan; sesi yang berdempetan diperbolehkan. Jadwal berstatus `Dibatalkan` tidak memblokir waktu.
+- Sheet dibuat atau diverifikasi hanya dengan menjalankan `setupJadwalLatihanSheet()` secara eksplisit. Setup menolak header yang berbeda dan tidak menghapus atau menimpa record.
+- Daftar jadwal mendukung filter tanggal, bulan, band, periode, dan pencarian; dashboard menghitung sesi berstatus `Terjadwal` yang belum lewat.
+
 ### 7.7 Jadwal Piket dan Pembagian Tugas
 
 **Prioritas: Penting**

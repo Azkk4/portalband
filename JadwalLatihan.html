@@ -1,0 +1,76 @@
+<div class="panel schedule-panel">
+  <div class="panel-head">
+    <div>
+      <h2 class="panel-title">Jadwal Latihan Band</h2>
+      <div class="panel-sub">Sesi latihan berdasarkan tanggal tertentu</div>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="btnAddSchedule" disabled>
+      <span aria-hidden="true">+</span> Tambah Jadwal
+    </button>
+  </div>
+
+  <div class="schedule-upcoming">
+    <div class="schedule-subhead">
+      <h3 class="panel-title">Jadwal Terdekat</h3>
+      <span class="panel-sub" id="scheduleUpcomingCount">Memuat jadwal...</span>
+    </div>
+    <div id="scheduleUpcomingList" class="schedule-upcoming-list">
+      <div class="schedule-loading">Memuat jadwal latihan...</div>
+    </div>
+  </div>
+
+  <div class="schedule-toolbar">
+    <div class="form-group">
+      <label class="form-label" for="scheduleSearch">Pencarian</label>
+      <input class="form-control" id="scheduleSearch" type="search" placeholder="Cari band, lokasi, atau materi..." />
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="scheduleDateFilter">Tanggal</label>
+      <input class="form-control" id="scheduleDateFilter" type="date" />
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="scheduleMonthFilter">Bulan</label>
+      <input class="form-control" id="scheduleMonthFilter" type="month" />
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="scheduleBandFilter">Grup Band</label>
+      <select class="form-control" id="scheduleBandFilter">
+        <option value="">Semua grup</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="schedulePeriodFilter">Periode</label>
+      <select class="form-control" id="schedulePeriodFilter">
+        <option value="all">Semua jadwal</option>
+        <option value="upcoming">Mendatang</option>
+        <option value="history">Riwayat</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="member-toolbar-foot">
+    <span class="badge badge-indigo" id="scheduleResultCount" aria-live="polite">Memuat data...</span>
+    <button type="button" class="btn btn-ghost btn-sm hidden" id="btnResetScheduleFilters">
+      Reset Filter
+    </button>
+  </div>
+
+  <div class="table-wrap schedule-table-wrap">
+    <table class="data-table schedule-table">
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Waktu</th>
+          <th>Grup Band</th>
+          <th>Lokasi</th>
+          <th>Materi</th>
+          <th>Status</th>
+          <th style="text-align:right;">Aksi</th>
+        </tr>
+      </thead>
+      <tbody id="schedulesTableBody">
+        <tr><td colspan="7">Memuat jadwal latihan...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>

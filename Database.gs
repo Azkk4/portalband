@@ -609,6 +609,7 @@ function deleteBand(id) {
         throw new Error("Grup band masih memiliki " + count + " anggota. Pindahkan anggota ke band lain terlebih dahulu.");
       }
     }
+    assertBandNotReferencedBySchedules_(normalizedId);
     bandSheet.deleteRow(rowNumber);
     renumberRecords_(bandSheet, bandColumns.BandID, bandColumns.No);
     return { success: true, message: "Grup band berhasil dihapus." };

@@ -1,0 +1,549 @@
+<script>
+  (function() {
+    "use strict";
+
+    var initialized = false;
+    var loading = false;
+    var dataLoaded = false;
+    var schedules = [];
+    var bands = [];
+    var statuses = [];
+    var bandNames = Object.create(null);
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    function nowInPortalTimeZone() {
+      var parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).formatToParts(new Date());
+      var values = {};
+      parts.forEach(function(part) { values[part.type] = part.value; });
+      return values.year + "-" + values.month + "-" + values.day +
+        " " + values.hour + ":" + values.minute;
+    }
+
+    function todayInPortalTimeZone() {
+      return nowInPortalTimeZone().slice(0, 10);
+    }
+
+    function isUpcoming(schedule, now) {
+      return schedule.Status === "Terjadwal" &&
+        schedule.Tanggal + " " + schedule.JamMulai >= now;
+    }
+
+    function setLoading() {
+      var body = byId("schedulesTableBody");
+      var upcoming = byId("scheduleUpcomingList");
+      var count = byId("scheduleResultCount");
+      var add = byId("btnAddSchedule");
+      if (body) body.innerHTML = '<tr><td colspan="7">' + UI.renderSkeleton(3) + "</td></tr>";
+      if (upcoming) upcoming.innerHTML = '<div class="schedule-loading">Memuat jadwal latihan...</div>';
+      if (count) count.textContent = "Memuat data...";
+      if (add) add.disabled = true;
+      loading = true;
+    }
+
+    function setError(error) {
+      loading = false;
+      dataLoaded = false;
+      var message = error && error.message
+        ? String(error.message)
+        : "Periksa koneksi Google Sheets, lalu coba lagi.";
+      var body = byId("schedulesTableBody");
+      var upcoming = byId("scheduleUpcomingList");
+      var count = byId("scheduleResultCount");
+      var upcomingCount = byId("scheduleUpcomingCount");
+      if (body) {
+        body.innerHTML = '<tr><td colspan="7">' + UI.renderErrorState({
+          title: "Jadwal latihan gagal dimuat",
+          description: message,
+          retryFn: "window.JadwalLatihanModule.load()"
+        }) + "</td></tr>";
+      }
+      if (upcoming) upcoming.innerHTML = UI.renderEmptyState({
+        icon: "calendar",
+        title: "Jadwal belum tersedia",
+        description: message
+      });
+      if (count) count.textContent = "Data tidak tersedia";
+      if (upcomingCount) upcomingCount.textContent = "—";
+      var add = byId("btnAddSchedule");
+      if (add) add.disabled = true;
+      var kpi = byId("kpiLatihan");
+      if (kpi) kpi.textContent = "—";
+      var dashboardList = byId("dashScheduleList");
+      if (dashboardList) dashboardList.innerHTML = UI.renderEmptyState({
+        icon: "calendar",
+        title: "Jadwal belum tersedia",
+        description: "Jalankan setup Jadwal Latihan untuk menghubungkan sheet."
+      });
+    }
+
+    function currentDaySchedules() {
+      var now = nowInPortalTimeZone();
+      return schedules.filter(function(schedule) {
+        return isUpcoming(schedule, now);
+      }).sort(function(a, b) {
+        return (a.Tanggal + " " + a.JamMulai).localeCompare(b.Tanggal + " " + b.JamMulai);
+      });
+    }
+
+    function renderUpcoming() {
+      var list = byId("scheduleUpcomingList");
+      var count = byId("scheduleUpcomingCount");
+      if (!list) return;
+      var upcoming = currentDaySchedules();
+      if (count) count.textContent = upcoming.length + " jadwal mendatang";
+      var kpi = byId("kpiLatihan");
+      if (kpi) kpi.textContent = String(upcoming.length);
+
+      if (!upcoming.length) {
+        list.innerHTML = UI.renderEmptyState({
+          icon: "calendar",
+          title: "Belum ada jadwal terdekat",
+          description: "Jadwal latihan berstatus Terjadwal akan tampil di sini."
+        });
+      } else {
+        list.innerHTML = upcoming.slice(0, 3).map(function(schedule) {
+          return '<div class="schedule-upcoming-item">' +
+            '<div class="schedule-upcoming-date">' +
+              '<strong>' + UI.escapeHtml(schedule.Tanggal) + '</strong>' +
+              '<span>' + UI.escapeHtml(schedule.JamMulai + "–" + schedule.JamSelesai) + '</span>' +
+            '</div>' +
+            '<div class="schedule-upcoming-detail">' +
+              '<strong>' + UI.escapeHtml(bandNames[schedule.BandID] || "Grup tidak tersedia") + '</strong>' +
+              '<span>' + UI.escapeHtml(schedule.Lokasi) + '</span>' +
+            '</div>' +
+          '</div>';
+        }).join("");
+      }
+
+      var dashboardList = byId("dashScheduleList");
+      if (dashboardList) {
+        dashboardList.innerHTML = upcoming.length
+          ? upcoming.slice(0, 3).map(function(schedule) {
+              return '<div class="list-item">' +
+                '<div><div class="member-name-text">' +
+                  UI.escapeHtml(bandNames[schedule.BandID] || "Grup tidak tersedia") +
+                '</div><div class="panel-sub">' +
+                  UI.escapeHtml(schedule.Tanggal + " · " + schedule.JamMulai + "–" + schedule.JamSelesai) +
+                '</div></div><span class="panel-sub">' + UI.escapeHtml(schedule.Lokasi) + '</span>' +
+              '</div>';
+            }).join("")
+          : UI.renderEmptyState({
+              icon: "calendar",
+              title: "Belum ada jadwal terdekat",
+              description: "Jadwal latihan mendatang akan tampil di sini."
+            });
+      }
+    }
+
+    function statusVariant(status) {
+      if (status === "Terjadwal") return "green";
+      if (status === "Dibatalkan") return "red";
+      return "gray";
+    }
+
+    function filteredSchedules() {
+      var search = (byId("scheduleSearch").value || "").trim().toLowerCase();
+      var date = byId("scheduleDateFilter").value;
+      var month = byId("scheduleMonthFilter").value;
+      var bandId = byId("scheduleBandFilter").value;
+      var period = byId("schedulePeriodFilter").value;
+      var now = nowInPortalTimeZone();
+      var result = schedules.filter(function(schedule) {
+        var bandName = bandNames[schedule.BandID] || "";
+        var text = [
+          bandName,
+          schedule.Lokasi,
+          schedule.Materi,
+          schedule.Keterangan,
+          schedule.Status
+        ].join(" ").toLowerCase();
+        var upcoming = isUpcoming(schedule, now);
+        var history = schedule.Tanggal + " " + schedule.JamMulai < now ||
+          schedule.Status === "Selesai" || schedule.Status === "Dibatalkan";
+        return (!search || text.indexOf(search) !== -1) &&
+          (!date || schedule.Tanggal === date) &&
+          (!month || schedule.Tanggal.slice(0, 7) === month) &&
+          (!bandId || schedule.BandID === bandId) &&
+          (period === "all" || (period === "upcoming" && upcoming) ||
+            (period === "history" && history));
+      });
+      result.sort(function(a, b) {
+        var order = (a.Tanggal + " " + a.JamMulai).localeCompare(b.Tanggal + " " + b.JamMulai);
+        return period === "history" ? -order : order;
+      });
+      return result;
+    }
+
+    function renderTable() {
+      if (!dataLoaded) return;
+      var body = byId("schedulesTableBody");
+      var count = byId("scheduleResultCount");
+      var reset = byId("btnResetScheduleFilters");
+      var filtered = filteredSchedules();
+      var hasFilters = !!(
+        byId("scheduleSearch").value ||
+        byId("scheduleDateFilter").value ||
+        byId("scheduleMonthFilter").value ||
+        byId("scheduleBandFilter").value ||
+        byId("schedulePeriodFilter").value !== "all"
+      );
+      if (count) count.textContent = "Menampilkan " + filtered.length + " dari " + schedules.length + " jadwal";
+      if (reset) reset.classList.toggle("hidden", !hasFilters);
+      if (!filtered.length) {
+        body.innerHTML = '<tr><td colspan="7">' + UI.renderEmptyState({
+          icon: "calendar",
+          title: hasFilters ? "Jadwal tidak ditemukan" : "Belum ada jadwal latihan",
+          description: hasFilters
+            ? "Tidak ada jadwal yang cocok dengan pencarian atau filter."
+            : "Tambahkan sesi latihan untuk mulai mengisi agenda."
+        }) + "</td></tr>";
+        return;
+      }
+      body.innerHTML = filtered.map(function(schedule) {
+        return '<tr>' +
+          '<td>' + UI.escapeHtml(schedule.Tanggal) + '</td>' +
+          '<td class="font-mono">' + UI.escapeHtml(schedule.JamMulai + "–" + schedule.JamSelesai) + '</td>' +
+          '<td>' + UI.escapeHtml(bandNames[schedule.BandID] || "Grup tidak tersedia") + '</td>' +
+          '<td>' + UI.escapeHtml(schedule.Lokasi) + '</td>' +
+          '<td>' + UI.escapeHtml(schedule.Materi || "—") + '</td>' +
+          '<td>' + UI.badge(schedule.Status || "Tanpa status", statusVariant(schedule.Status)) + '</td>' +
+          '<td><div class="member-actions">' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-schedule-action="edit" data-schedule-id="' +
+              UI.escapeHtml(schedule.JadwalID) + '" title="Edit jadwal">' +
+              UI.icon("edit", 14) + '<span class="btn-label">Edit</span>' +
+            '</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" data-schedule-action="delete" data-schedule-id="' +
+              UI.escapeHtml(schedule.JadwalID) + '" title="Hapus jadwal">' +
+              UI.icon("trash", 14) + '<span class="btn-label">Hapus</span>' +
+            '</button>' +
+          '</div></td>' +
+        '</tr>';
+      }).join("");
+    }
+
+    function render() {
+      renderUpcoming();
+      renderTable();
+    }
+
+    function setBandOptions(select, selectedValue) {
+      select.textContent = "";
+      var placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Semua grup";
+      select.appendChild(placeholder);
+      bands.forEach(function(band) {
+        var option = document.createElement("option");
+        option.value = band.BandID;
+        option.textContent = band.NamaBand || "Nama grup tidak tersedia";
+        if (band.BandID === selectedValue) option.selected = true;
+        select.appendChild(option);
+      });
+    }
+
+    function handleData(payload) {
+      if (!payload || !Array.isArray(payload.schedules) || !Array.isArray(payload.bands) ||
+          !Array.isArray(payload.statuses)) {
+        setError({ message: "Format data jadwal latihan dari server tidak valid." });
+        return;
+      }
+      loading = false;
+      dataLoaded = true;
+      schedules = payload.schedules;
+      bands = payload.bands;
+      statuses = payload.statuses;
+      bandNames = Object.create(null);
+      bands.forEach(function(band) {
+        if (band.BandID) bandNames[band.BandID] = band.NamaBand;
+      });
+      setBandOptions(byId("scheduleBandFilter"), byId("scheduleBandFilter").value);
+      byId("btnAddSchedule").disabled = false;
+      render();
+    }
+
+    function load() {
+      if (loading) return;
+      setLoading();
+      if (!window.google || !window.google.script || !window.google.script.run) {
+        setError({ message: "Google Apps Script tidak tersedia pada halaman ini." });
+        return;
+      }
+      window.google.script.run
+        .withSuccessHandler(handleData)
+        .withFailureHandler(setError)
+        .getSchedulePageData();
+    }
+
+    function field(label, name, value, options) {
+      var config = options || {};
+      var wide = config.wide ? " schedule-form-wide" : "";
+      var required = config.required === false ? "" : " required";
+      var input;
+      if (config.tag === "textarea") {
+        input = '<textarea class="form-control" id="scheduleField' + name + '" name="' + name + '"' +
+          ' maxlength="' + config.maxlength + '"' + required + '>' +
+          UI.escapeHtml(value || "") + '</textarea>';
+      } else {
+        input = '<input class="form-control" id="scheduleField' + name + '" name="' + name +
+          '" type="' + config.type + '" value="' + UI.escapeHtml(value || "") + '"' +
+          (config.step ? ' step="' + config.step + '"' : "") +
+          (config.maxlength ? ' maxlength="' + config.maxlength + '"' : "") + required + ' />';
+      }
+      return '<div class="form-group' + wide + '" data-schedule-field="' + name + '">' +
+        '<label class="form-label" for="scheduleField' + name + '">' + UI.escapeHtml(label) + '</label>' +
+        input + '<div class="field-error" data-schedule-error="' + name + '" aria-live="polite"></div>' +
+      '</div>';
+    }
+
+    function selectField(label, name, options, value, placeholder) {
+      var choices = options.map(function(option) {
+        var selected = option.value === value ? " selected" : "";
+        return '<option value="' + UI.escapeHtml(option.value) + '"' + selected + '>' +
+          UI.escapeHtml(option.label) + '</option>';
+      }).join("");
+      return '<div class="form-group" data-schedule-field="' + name + '">' +
+        '<label class="form-label" for="scheduleField' + name + '">' + UI.escapeHtml(label) + '</label>' +
+        '<select class="form-control" id="scheduleField' + name + '" name="' + name + '" required>' +
+          '<option value="">' + UI.escapeHtml(placeholder) + '</option>' + choices +
+        '</select><div class="field-error" data-schedule-error="' + name + '" aria-live="polite"></div>' +
+      '</div>';
+    }
+
+    function validateDate(value) {
+      var parts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!parts) return false;
+      var date = new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])));
+      return date.getUTCFullYear() === Number(parts[1]) &&
+        date.getUTCMonth() === Number(parts[2]) - 1 &&
+        date.getUTCDate() === Number(parts[3]);
+    }
+
+    function formValues(form) {
+      var values = {};
+      new FormData(form).forEach(function(value, key) {
+        values[key] = String(value).trim();
+      });
+      return values;
+    }
+
+    function formErrors(values) {
+      var errors = {};
+      if (!values.BandID) errors.BandID = "Grup band wajib dipilih.";
+      if (!values.Tanggal || !validateDate(values.Tanggal)) errors.Tanggal = "Tanggal harus valid.";
+      if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(values.JamMulai)) errors.JamMulai = "Jam mulai harus valid.";
+      if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(values.JamSelesai)) errors.JamSelesai = "Jam selesai harus valid.";
+      if (values.JamMulai && values.JamSelesai && values.JamSelesai <= values.JamMulai) {
+        errors.JamSelesai = "Jam selesai harus lebih besar dari jam mulai.";
+      }
+      if (!values.Lokasi) errors.Lokasi = "Lokasi wajib diisi.";
+      ["Materi", "Keterangan"].forEach(function(name) {
+        if (values[name].length > 1000) errors[name] = name + " maksimal 1000 karakter.";
+      });
+      if (statuses.indexOf(values.Status) === -1) errors.Status = "Status harus dipilih dari opsi yang tersedia.";
+      return errors;
+    }
+
+    function setFieldError(form, name, message) {
+        var wrapper = form.querySelector('[data-schedule-field="' + name + '"]');
+        var control = form.elements.namedItem(name);
+        var error = wrapper && wrapper.querySelector("[data-schedule-error]");
+        if (!wrapper || !control || !error) return;
+        wrapper.classList.toggle("has-error", !!message);
+        control.classList.toggle("is-invalid", !!message);
+        control.setAttribute("aria-invalid", message ? "true" : "false");
+        error.textContent = message || "";
+    }
+
+    function validateField(form, name) {
+      var errors = formErrors(formValues(form));
+      setFieldError(form, name, errors[name]);
+    }
+
+    function validateForm(form) {
+      var values = formValues(form);
+      var errors = formErrors(values);
+      Object.keys(values).forEach(function(name) {
+        setFieldError(form, name, errors[name]);
+      });
+      return { valid: Object.keys(errors).length === 0, values: values };
+    }
+
+    function showForm(schedule) {
+      var isEdit = !!schedule;
+      var textLimit = 1000;
+      var bandOptions = bands.filter(function(band) {
+        return band.BandID;
+      }).map(function(band) {
+        return { value: band.BandID, label: band.NamaBand || "Nama grup tidak tersedia" };
+      });
+      var statusOptions = statuses.map(function(status) {
+        return { value: status, label: status };
+      });
+      var body =
+        '<form id="scheduleCrudForm" novalidate><div class="schedule-form-grid">' +
+          selectField("Grup Band", "BandID", bandOptions, schedule && schedule.BandID, "Pilih grup band") +
+          field("Tanggal", "Tanggal", schedule && schedule.Tanggal, { type: "date" }) +
+          field("Jam Mulai", "JamMulai", schedule && schedule.JamMulai, { type: "time", step: "60" }) +
+          field("Jam Selesai", "JamSelesai", schedule && schedule.JamSelesai, { type: "time", step: "60" }) +
+          field("Lokasi", "Lokasi", schedule && schedule.Lokasi, { type: "text" }) +
+          selectField("Status", "Status", statusOptions, schedule ? schedule.Status : "Terjadwal", "Pilih status") +
+          field("Materi", "Materi", schedule && schedule.Materi, {
+            tag: "textarea", maxlength: textLimit, required: false, wide: true
+          }) +
+          field("Keterangan", "Keterangan", schedule && schedule.Keterangan, {
+            tag: "textarea", maxlength: textLimit, required: false, wide: true
+          }) +
+        '</div><div class="member-form-actions">' +
+          '<button type="button" class="btn btn-ghost" data-schedule-cancel>Batal</button>' +
+          '<button type="submit" class="btn btn-primary" data-schedule-submit>' +
+            (isEdit ? "Simpan Perubahan" : "Tambah Jadwal") +
+          '</button>' +
+        '</div></form>';
+      UI.openModal(isEdit ? "Edit Jadwal Latihan" : "Tambah Jadwal Latihan", body);
+      var form = byId("scheduleCrudForm");
+      form.addEventListener("input", function(event) {
+        var name = event.target && event.target.name;
+        if (name) validateField(form, name);
+      });
+      form.addEventListener("change", function(event) {
+        var name = event.target && event.target.name;
+        if (name) validateField(form, name);
+      });
+      form.addEventListener("submit", function(event) {
+        event.preventDefault();
+        var validation = validateForm(form);
+        if (!validation.valid) return;
+        var submit = form.querySelector("[data-schedule-submit]");
+        var cancel = form.querySelector("[data-schedule-cancel]");
+        submit.disabled = true;
+        cancel.disabled = true;
+        submit.textContent = "Menyimpan...";
+        UI.setModalBusy(true);
+        var runner = window.google.script.run
+          .withSuccessHandler(function(response) {
+            if (!response || !response.success) {
+              UI.setModalBusy(false);
+              submit.disabled = false;
+              cancel.disabled = false;
+              submit.textContent = isEdit ? "Simpan Perubahan" : "Tambah Jadwal";
+              if (response && response.field) {
+                var wrapper = form.querySelector('[data-schedule-field="' + response.field + '"]');
+                var control = form.elements.namedItem(response.field);
+                var error = wrapper && wrapper.querySelector("[data-schedule-error]");
+                if (wrapper && control && error) {
+                  wrapper.classList.add("has-error");
+                  control.classList.add("is-invalid");
+                  error.textContent = response.message || "Nilai tidak valid.";
+                }
+              }
+              UI.toast(response && response.message || "Jadwal latihan gagal disimpan.", "error");
+              return;
+            }
+            UI.setModalBusy(false);
+            UI.closeModal();
+            UI.toast(response.message || "Jadwal latihan berhasil disimpan.", "success");
+            load();
+          })
+          .withFailureHandler(function(error) {
+            UI.setModalBusy(false);
+            submit.disabled = false;
+            cancel.disabled = false;
+            submit.textContent = isEdit ? "Simpan Perubahan" : "Tambah Jadwal";
+            UI.toast(error && error.message || "Jadwal latihan gagal disimpan.", "error");
+          });
+        if (isEdit) runner.updateSchedule(schedule.JadwalID, validation.values);
+        else runner.createSchedule(validation.values);
+      });
+      form.querySelector("[data-schedule-cancel]").addEventListener("click", UI.closeModal);
+    }
+
+    function deleteSchedule(id) {
+      UI.openModal("Menghapus Jadwal", '<div class="confirm-msg">Menghapus jadwal latihan...</div>');
+      UI.setModalBusy(true);
+      window.google.script.run
+        .withSuccessHandler(function(response) {
+          UI.setModalBusy(false);
+          UI.closeModal();
+          if (!response || !response.success) {
+            UI.toast(response && response.message || "Jadwal latihan gagal dihapus.", "error");
+            return;
+          }
+          UI.toast(response.message || "Jadwal latihan berhasil dihapus.", "success");
+          load();
+        })
+        .withFailureHandler(function(error) {
+          UI.setModalBusy(false);
+          UI.closeModal();
+          UI.toast(error && error.message || "Jadwal latihan gagal dihapus.", "error");
+        })
+        .deleteSchedule(id);
+    }
+
+    function initialize() {
+      if (initialized) return;
+      initialized = true;
+      var add = byId("btnAddSchedule");
+      var body = byId("schedulesTableBody");
+      if (!add || !body) return;
+      add.addEventListener("click", function() {
+        if (bands.length) showForm(null);
+        else UI.toast("Tambahkan grup band sebelum membuat jadwal.", "error");
+      });
+      body.addEventListener("click", function(event) {
+        var button = event.target.closest("[data-schedule-action]");
+        if (!button) return;
+        var id = button.getAttribute("data-schedule-id");
+        var action = button.getAttribute("data-schedule-action");
+        var schedule = schedules.find(function(item) { return item.JadwalID === id; });
+        if (!schedule) {
+          UI.toast("Jadwal tidak ditemukan. Muat ulang data, lalu coba lagi.", "error");
+          return;
+        }
+        if (action === "edit") {
+          showForm(schedule);
+          return;
+        }
+        UI.confirm({
+          title: "Hapus Jadwal Latihan",
+          message: "Hapus jadwal ini dari Google Sheets? Tindakan ini tidak dapat dibatalkan.",
+          confirmText: "Hapus Jadwal",
+          danger: true,
+          onConfirm: function() { deleteSchedule(id); }
+        });
+      });
+      ["scheduleSearch", "scheduleDateFilter", "scheduleMonthFilter",
+        "scheduleBandFilter", "schedulePeriodFilter"].forEach(function(id) {
+        var control = byId(id);
+        control.addEventListener(id === "scheduleSearch" ? "input" : "change", renderTable);
+      });
+      byId("btnResetScheduleFilters").addEventListener("click", function() {
+        byId("scheduleSearch").value = "";
+        byId("scheduleDateFilter").value = "";
+        byId("scheduleMonthFilter").value = "";
+        byId("scheduleBandFilter").value = "";
+        byId("schedulePeriodFilter").value = "all";
+        renderTable();
+      });
+      load();
+    }
+
+    window.JadwalLatihanModule = {
+      initialize: initialize,
+      load: load,
+      onShow: function() {
+        if (initialized && !loading) load();
+      }
+    };
+  })();
+</script>
