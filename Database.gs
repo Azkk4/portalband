@@ -47,6 +47,72 @@ function getHeaderMap_(sheet) {
   return map;
 }
 
+function getAllowedOptions_(sheet, field) {
+  const headers = getHeaderMap_(sheet);
+  const column = headers[field.toLowerCase()];
+  if (column === undefined) {
+    throw new Error("Kolom " + field + " tidak ditemukan pada sheet " + sheet.getName() + ".");
+  }
+
+  const options = [];
+  const validationRows = Math.min(Math.max(sheet.getMaxRows() - 1, 1), 5000);
+  const validations = sheet
+    .getRange(2, column + 1, validationRows, 1)
+    .getDataValidations();
+  validations.forEach((row) => {
+    const rule = row[0];
+    if (!rule) return;
+    const criteria = rule.getCriteriaType();
+    const values = rule.getCriteriaValues();
+    if (criteria === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) {
+      (values[0] || []).forEach((value) => options.push(String(value)));
+    } else if (criteria === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE && values[0]) {
+      const sourceRange = values[0];
+      const sourceRows = Math.min(sourceRange.getNumRows(), 1000);
+      const sourceColumns = Math.min(sourceRange.getNumColumns(), 20);
+      sourceRange.getSheet().getRange(
+        sourceRange.getRow(),
+        sourceRange.getColumn(),
+        sourceRows,
+        sourceColumns
+      ).getDisplayValues().forEach((optionRow) => {
+        optionRow.forEach((value) => options.push(String(value)));
+      });
+    }
+  });
+
+  const uniqueOptions = uniqueOptionValues_(options);
+  if (uniqueOptions.length) return uniqueOptions;
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const storedValues = sheet.getRange(2, column + 1, lastRow - 1, 1).getDisplayValues();
+  return uniqueOptionValues_(storedValues.map((row) => row[0]));
+}
+
+function uniqueOptionValues_(values) {
+  const seen = Object.create(null);
+  return values.reduce((options, value) => {
+    const option = String(value === undefined || value === null ? "" : value);
+    if (option.trim() && !seen[option]) {
+      seen[option] = true;
+      options.push(option);
+    }
+    return options;
+  }, []);
+}
+
+function getPortalOptions() {
+  const memberSheet = getRequiredSheet_(CONFIG.SHEETS.MEMBERS);
+  const bandSheet = getRequiredSheet_(CONFIG.SHEETS.BANDS);
+  return {
+    instruments: getAllowedOptions_(memberSheet, "Instrumen"),
+    memberStatuses: getAllowedOptions_(memberSheet, "Status"),
+    bandStatuses: getAllowedOptions_(bandSheet, "Status"),
+    maxBandDescriptionLength: CONFIG.MAX_BAND_DESCRIPTION_LENGTH
+  };
+}
+
 function ensureMemberColumns_(sheet) {
   const aliases = {
     NIS: ["NIS"],
@@ -131,16 +197,16 @@ function validateRecord_(data, fields, requiredFields) {
     throw new Error("Data yang dikirim tidak valid.");
   }
   const record = {};
+  const exactFields = ["NIS", "NISN", "NoTelepon", "Instrumen", "Status", "BandID"];
   requiredFields.forEach((field) => {
-    const value = data[field] === undefined || data[field] === null ? "" : String(data[field]).trim();
-    if (!value) throw new Error(field + " wajib diisi.");
-    record[field] = value;
+    const rawValue = data[field] === undefined || data[field] === null ? "" : String(data[field]);
+    if (!rawValue.trim()) throw new Error(field + " wajib diisi.");
+    record[field] = exactFields.indexOf(field) !== -1 ? rawValue : rawValue.trim();
   });
   fields.forEach((field) => {
     if (!Object.prototype.hasOwnProperty.call(record, field)) {
-      record[field] = data[field] === undefined || data[field] === null
-        ? ""
-        : String(data[field]).trim();
+      const rawValue = data[field] === undefined || data[field] === null ? "" : String(data[field]);
+      record[field] = exactFields.indexOf(field) !== -1 ? rawValue : rawValue.trim();
     }
   });
   return record;
@@ -160,6 +226,16 @@ function assertUniqueValue_(sheet, column, value, ignoredRow, label, caseInsensi
       throw new Error(label + " sudah digunakan.");
     }
   });
+}
+
+function validateEnumValue_(sheet, field, value, label) {
+  const options = getAllowedOptions_(sheet, field);
+  if (!options.length) {
+    throw new Error("Belum ada opsi " + label + " yang diizinkan. Atur Data Validation pada Google Sheets.");
+  }
+  if (options.indexOf(value) === -1) {
+    throw new Error(label + " harus dipilih dari opsi yang tersedia.");
+  }
 }
 
 function findMemberById_(id) {
@@ -215,7 +291,8 @@ function getBands() {
 function getPortalData() {
   return {
     members: getMembers(),
-    bands: getBands()
+    bands: getBands(),
+    options: getPortalOptions()
   };
 }
 
@@ -293,6 +370,17 @@ function validateMemberData_(data, memberSheet, memberColumns, ignoredRow) {
     if (memberColumns[field] === undefined) throw new Error("Kolom " + field + " belum tersedia.");
     assertUniqueValue_(memberSheet, memberColumns[field], record[field], ignoredRow, field, false);
   });
+  if (!/^\d+$/.test(record.NIS)) {
+    throw new Error("NIS hanya boleh berisi angka.");
+  }
+  if (!/^\d{10}$/.test(record.NISN)) {
+    throw new Error("NISN harus tepat 10 digit angka.");
+  }
+  if (!/^\d{11,13}$/.test(record.NoTelepon)) {
+    throw new Error("Nomor telepon harus terdiri dari 11 sampai 13 digit angka.");
+  }
+  validateEnumValue_(memberSheet, "Instrumen", record.Instrumen, "instrumen");
+  validateEnumValue_(memberSheet, "Status", record.Status, "status anggota");
 
   const bandSheet = getRequiredSheet_(CONFIG.SHEETS.BANDS);
   const bandColumns = getBandFieldColumns_(getHeaderMap_(bandSheet));
@@ -342,8 +430,11 @@ function deleteMember(id) {
 }
 
 function validateBandData_(data) {
-  const record = validateRecord_(data, ["NamaBand", "Deskripsi", "Status"], ["NamaBand"]);
-  if (!record.Status) record.Status = "Aktif";
+  const record = validateRecord_(data, ["NamaBand", "Deskripsi", "Status"], ["NamaBand", "Status"]);
+  if (record.Deskripsi.length > CONFIG.MAX_BAND_DESCRIPTION_LENGTH) {
+    throw new Error("Deskripsi band maksimal " + CONFIG.MAX_BAND_DESCRIPTION_LENGTH + " karakter.");
+  }
+  validateEnumValue_(getRequiredSheet_(CONFIG.SHEETS.BANDS), "Status", record.Status, "status grup band");
   return record;
 }
 

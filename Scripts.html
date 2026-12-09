@@ -163,13 +163,26 @@
       var navBands = document.getElementById("navCountGrup");
       var members = [];
       var bands = [];
+      var portalOptions = {
+        instruments: [],
+        memberStatuses: [],
+        bandStatuses: []
+      };
       var dataLoaded = false;
       var missingBandFilterValue = "__unmatched_band__";
+      var maxDescriptionLength = 1000;
 
       if (!searchInput || !classFilter || !instrumentFilter || !bandFilter ||
           !statusFilter || !tableBody || !resultCount || !addButton) return;
 
-      var bandView = initializeBandView();
+      var bandView = initializeBandView({
+        formField: formField,
+        formSelect: formSelect,
+        attachFieldValidation: attachFieldValidation,
+        bandValidators: bandValidators,
+        getBandStatuses: function() { return portalOptions.bandStatuses; },
+        getMaxDescriptionLength: function() { return maxDescriptionLength; }
+      });
 
       function setCounts(memberCount, bandCount) {
         if (kpiMembers) kpiMembers.textContent = memberCount;
@@ -235,12 +248,139 @@
         });
       }
 
-      function memberField(label, name, value, type, wide) {
-        return '<div class="form-group' + (wide ? ' member-form-wide' : '') + '">' +
-          '<label class="form-label" for="memberField' + name + '">' + UI.escapeHtml(label) + '</label>' +
-          '<input class="form-control" id="memberField' + name + '" name="' + name + '" type="' +
-          (type || 'text') + '" value="' + UI.escapeHtml(value || '') + '" required />' +
+      function formField(label, name, value, options) {
+        var config = options || {};
+        var wide = config.wide ? ' member-form-wide' : '';
+        var required = config.required === false ? '' : ' required';
+        var control;
+        if (config.tag === "textarea") {
+          control = '<textarea class="form-control" id="field' + name + '" name="' + name + '"' +
+            (config.attributes || '') + required + '>' + UI.escapeHtml(value || '') + '</textarea>';
+        } else {
+          control = '<input class="form-control" id="field' + name + '" name="' + name + '" type="' +
+            (config.type || "text") + '" value="' + UI.escapeHtml(value || '') + '"' +
+            (config.attributes || '') + required + ' />';
+        }
+        return '<div class="form-group' + wide + '" data-field="' + name + '">' +
+          '<label class="form-label" for="field' + name + '">' + UI.escapeHtml(label) + '</label>' +
+          control + '<div class="field-error" data-field-error="' + name + '" aria-live="polite"></div>' +
           '</div>';
+      }
+
+      function formSelect(label, name, options, currentValue, placeholder, wide) {
+        var allowed = Array.isArray(options) ? options : [];
+        var hasCurrent = allowed.some(function(option) {
+          return option.value === currentValue;
+        });
+        var currentOption = currentValue && !hasCurrent
+          ? '<option value="' + UI.escapeHtml(currentValue) + '" selected>' +
+              UI.escapeHtml(currentValue) + ' (nilai saat ini)' +
+            '</option>'
+          : '';
+        var choices = allowed.map(function(option) {
+          var selected = option.value === currentValue ? ' selected' : '';
+          return '<option value="' + UI.escapeHtml(option.value) + '"' + selected + '>' +
+            UI.escapeHtml(option.label) + '</option>';
+        }).join("");
+        return '<div class="form-group' + (wide ? ' member-form-wide' : '') +
+          '" data-field="' + name + '">' +
+          '<label class="form-label" for="field' + name + '">' + UI.escapeHtml(label) + '</label>' +
+          '<select class="form-control" id="field' + name + '" name="' + name + '" required>' +
+            '<option value="">' + UI.escapeHtml(placeholder) + '</option>' + currentOption + choices +
+          '</select><div class="field-error" data-field-error="' + name + '" aria-live="polite"></div>' +
+          '</div>';
+      }
+
+      function fieldFeedback(form, name, message) {
+        var wrapper = form.querySelector('[data-field="' + name + '"]');
+        var input = form.elements.namedItem(name);
+        var error = wrapper && wrapper.querySelector("[data-field-error]");
+        if (!wrapper || !input || !error) return;
+        wrapper.classList.toggle("has-error", !!message);
+        input.classList.toggle("is-invalid", !!message);
+        input.setAttribute("aria-invalid", message ? "true" : "false");
+        error.textContent = message || "";
+      }
+
+      function attachFieldValidation(form, validators) {
+        function validate(name) {
+          if (!Object.prototype.hasOwnProperty.call(validators, name)) return true;
+          var input = form.elements.namedItem(name);
+          var rawValue = String(input.value || "");
+          var exactFields = ["NIS", "NISN", "NoTelepon", "Instrumen", "BandID", "Status"];
+          var value = exactFields.indexOf(name) !== -1 ? rawValue : rawValue.trim();
+          var message = validators[name](value);
+          fieldFeedback(form, name, message);
+          return !message;
+        }
+        function validateAll() {
+          return Object.keys(validators).map(validate).every(Boolean);
+        }
+        ["input", "change"].forEach(function(eventName) {
+          form.addEventListener(eventName, function(event) {
+            if (event.target && event.target.name) validate(event.target.name);
+          });
+        });
+        return validateAll;
+      }
+
+      function requiredValue(label) {
+        return function(value) {
+          return value.trim() ? "" : label + " wajib diisi.";
+        };
+      }
+
+      function numericValue(label, pattern, message) {
+        return function(value) {
+          if (!value.trim()) return label + " wajib diisi.";
+          return pattern.test(value) ? "" : message;
+        };
+      }
+
+      function enumValue(label, options) {
+        return function(value) {
+          if (!value.trim()) return label + " wajib dipilih.";
+          return options.indexOf(value) !== -1 ? "" : label + " harus dipilih dari opsi yang tersedia.";
+        };
+      }
+
+      function isValidDate(value) {
+        var parts = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!parts) return false;
+        var date = new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3])));
+        return date.getUTCFullYear() === Number(parts[1]) &&
+          date.getUTCMonth() === Number(parts[2]) - 1 &&
+          date.getUTCDate() === Number(parts[3]);
+      }
+
+      function memberValidators() {
+        return {
+          Nama: requiredValue("Nama"),
+          NIS: numericValue("NIS", /^\d+$/, "NIS hanya boleh berisi angka."),
+          NISN: numericValue("NISN", /^\d{10}$/, "NISN harus tepat 10 digit angka."),
+          Kelas: requiredValue("Kelas"),
+          TempatLahir: requiredValue("Tempat lahir"),
+          TanggalLahir: function(value) {
+            if (!value) return "Tanggal lahir wajib diisi.";
+            return isValidDate(value) ? "" : "Tanggal lahir harus berupa tanggal yang valid.";
+          },
+          Instrumen: enumValue("Instrumen", portalOptions.instruments),
+          BandID: enumValue("Band", bands.map(function(band) { return band.bandId; })),
+          NoTelepon: numericValue("Nomor telepon", /^\d{11,13}$/, "Nomor telepon harus terdiri dari 11 sampai 13 digit angka."),
+          Status: enumValue("Status", portalOptions.memberStatuses)
+        };
+      }
+
+      function bandValidators() {
+        return {
+          NamaBand: requiredValue("Nama band"),
+          Deskripsi: function(value) {
+            return value.length <= maxDescriptionLength
+              ? ""
+              : "Deskripsi maksimal " + maxDescriptionLength + " karakter.";
+          },
+          Status: enumValue("Status", portalOptions.bandStatuses)
+        };
       }
 
       function showMemberForm(mode, member) {
@@ -248,26 +388,33 @@
         var bandOptions = bands.filter(function(band) {
           return band.bandId;
         }).map(function(band) {
-          var selected = member && member.BandID === band.bandId ? ' selected' : '';
-          return '<option value="' + UI.escapeHtml(band.bandId) + '"' + selected + '>' +
-            UI.escapeHtml(band.name || "Nama grup tidak tersedia") + '</option>';
-        }).join("");
+          return { value: band.bandId, label: band.name || "Nama grup tidak tersedia" };
+        });
         var body =
           '<form id="memberCrudForm" novalidate>' +
             '<div class="member-form-grid">' +
-              memberField("Nama", "Nama", member && member.Nama, "text") +
-              memberField("NIS", "NIS", member && member.NIS, "text") +
-              memberField("NISN", "NISN", member && member.NISN, "text") +
-              memberField("Kelas", "Kelas", member && member.Kelas, "text") +
-              memberField("Tempat Lahir", "TempatLahir", member && member.TempatLahir, "text") +
-              memberField("Tanggal Lahir", "TanggalLahir", member && member.TanggalLahir, "date") +
-              memberField("Instrumen", "Instrumen", member && member.Instrumen, "text") +
-              '<div class="form-group"><label class="form-label" for="memberFieldBandID">Band</label>' +
-                '<select class="form-control" id="memberFieldBandID" name="BandID" required>' +
-                  '<option value="">Pilih grup band</option>' + bandOptions +
-                '</select></div>' +
-              memberField("Nomor Telepon / WhatsApp", "NoTelepon", member && member.NoTelepon, "tel", true) +
-              memberField("Status", "Status", member && member.Status || "Aktif", "text") +
+              formField("Nama", "Nama", member && member.Nama) +
+              formField("NIS", "NIS", member && member.NIS, {
+                attributes: ' inputmode="numeric" pattern="[0-9]+"'
+              }) +
+              formField("NISN", "NISN", member && member.NISN, {
+                attributes: ' inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10"'
+              }) +
+              formField("Kelas", "Kelas", member && member.Kelas) +
+              formField("Tempat Lahir", "TempatLahir", member && member.TempatLahir) +
+              formField("Tanggal Lahir", "TanggalLahir", member && member.TanggalLahir, { type: "date" }) +
+              formSelect("Instrumen", "Instrumen", portalOptions.instruments.map(function(value) {
+                return { value: value, label: value };
+              }), member && member.Instrumen, "Pilih instrumen") +
+              formSelect("Band", "BandID", bandOptions, member && member.BandID, "Pilih grup band") +
+              formField("Nomor Telepon / WhatsApp", "NoTelepon", member && member.NoTelepon, {
+                type: "tel",
+                wide: true,
+                attributes: ' inputmode="numeric" pattern="[0-9]{11,13}" minlength="11" maxlength="13"'
+              }) +
+              formSelect("Status", "Status", portalOptions.memberStatuses.map(function(value) {
+                return { value: value, label: value };
+              }), member && member.Status, "Pilih status") +
             '</div>' +
             '<div class="member-form-actions">' +
               '<button type="button" class="btn btn-ghost" data-form-cancel>Batal</button>' +
@@ -277,17 +424,21 @@
             '</div>' +
           '</form>';
         UI.openModal(isEdit ? "Edit Anggota" : "Tambah Anggota", body);
+        if (!portalOptions.instruments.length || !portalOptions.memberStatuses.length) {
+          UI.toast("Opsi instrumen atau status belum tersedia. Periksa Data Validation pada Google Sheets.", "error");
+        }
 
         var form = document.getElementById("memberCrudForm");
+        var validateForm = attachFieldValidation(form, memberValidators());
         form.addEventListener("submit", function(event) {
           event.preventDefault();
-          if (!form.checkValidity()) {
-            form.reportValidity();
-            return;
-          }
+          if (!validateForm()) return;
           var values = {};
           new FormData(form).forEach(function(value, key) {
-            values[key] = String(value).trim();
+            var rawValue = String(value);
+            values[key] = ["NIS", "NISN", "NoTelepon", "Instrumen", "BandID", "Status"].indexOf(key) !== -1
+              ? rawValue
+              : rawValue.trim();
           });
           var submitButton = form.querySelector("[data-form-submit]");
           var cancelButton = form.querySelector("[data-form-cancel]");
@@ -471,6 +622,13 @@
         }
 
         addButton.disabled = false;
+        var options = payload.options || {};
+        portalOptions = {
+          instruments: Array.isArray(options.instruments) ? options.instruments : [],
+          memberStatuses: Array.isArray(options.memberStatuses) ? options.memberStatuses : [],
+          bandStatuses: Array.isArray(options.bandStatuses) ? options.bandStatuses : []
+        };
+        maxDescriptionLength = Number(options.maxBandDescriptionLength) || 1000;
         bands = payload.bands.map(function(row) {
           row = row || {};
           return {
@@ -568,7 +726,7 @@
       loadPortalData();
     }
 
-    function initializeBandView() {
+    function initializeBandView(validation) {
       var searchInput = document.getElementById("bandSearch");
       var statusFilter = document.getElementById("bandStatusFilter");
       var memberCountFilter = document.getElementById("bandMemberCountFilter");
@@ -634,25 +792,27 @@
 
       function showBandForm(band) {
         var isEdit = !!band;
+        var maxLength = validation.getMaxDescriptionLength();
         var body =
           '<form id="bandCrudForm" novalidate>' +
             '<div class="member-form-grid">' +
-              '<div class="form-group member-form-wide">' +
-                '<label class="form-label" for="bandFieldNamaBand">Nama Band</label>' +
-                '<input class="form-control" id="bandFieldNamaBand" name="NamaBand" type="text" value="' +
-                  UI.escapeHtml(band && band.name || '') + '" required />' +
-              '</div>' +
-              '<div class="form-group member-form-wide">' +
-                '<label class="form-label" for="bandFieldDeskripsi">Deskripsi</label>' +
-                '<textarea class="form-control" id="bandFieldDeskripsi" name="Deskripsi">' +
-                  UI.escapeHtml(band && band.description || '') +
-                '</textarea>' +
-              '</div>' +
-              '<div class="form-group member-form-wide">' +
-                '<label class="form-label" for="bandFieldStatus">Status</label>' +
-                '<input class="form-control" id="bandFieldStatus" name="Status" type="text" value="' +
-                  UI.escapeHtml(band && band.status || "Aktif") + '" />' +
-              '</div>' +
+              validation.formField("Nama Band", "NamaBand", band && band.name, { wide: true }) +
+              validation.formField("Deskripsi", "Deskripsi", band && band.description, {
+                tag: "textarea",
+                wide: true,
+                required: false,
+                attributes: ' maxlength="' + maxLength + '"'
+              }) +
+              validation.formSelect(
+                "Status",
+                "Status",
+                validation.getBandStatuses().map(function(value) {
+                  return { value: value, label: value };
+                }),
+                band && band.status,
+                "Pilih status",
+                true
+              ) +
             '</div>' +
             '<div class="member-form-actions">' +
               '<button type="button" class="btn btn-ghost" data-band-cancel>Batal</button>' +
@@ -662,17 +822,18 @@
             '</div>' +
           '</form>';
         UI.openModal(isEdit ? "Edit Grup Band" : "Tambah Grup Band", body);
+        if (!validation.getBandStatuses().length) {
+          UI.toast("Opsi status band belum tersedia. Periksa Data Validation pada Google Sheets.", "error");
+        }
 
         var form = document.getElementById("bandCrudForm");
+        var validateForm = validation.attachFieldValidation(form, validation.bandValidators());
         form.addEventListener("submit", function(event) {
           event.preventDefault();
-          if (!form.checkValidity()) {
-            form.reportValidity();
-            return;
-          }
+          if (!validateForm()) return;
           var values = {};
           new FormData(form).forEach(function(value, key) {
-            values[key] = String(value).trim();
+            values[key] = key === "Status" ? String(value) : String(value).trim();
           });
           var submitButton = form.querySelector("[data-band-submit]");
           var cancelButton = form.querySelector("[data-band-cancel]");

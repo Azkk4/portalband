@@ -5,4 +5,6 @@ const CONFIG = {
     MEMBERS: "Anggota",
     BANDS: "GrupBand",
   },
+
+  MAX_BAND_DESCRIPTION_LENGTH: 1000,
 };

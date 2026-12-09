@@ -944,6 +944,22 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
+  .form-control.is-invalid {
+    border-color: var(--danger);
+  }
+  .form-control.is-invalid:focus {
+    box-shadow: 0 0 0 3px var(--danger-soft);
+  }
+  .field-error {
+    display: none;
+    margin-top: 4px;
+    color: var(--danger);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .has-error > .field-error {
+    display: block;
+  }
   textarea.form-control {
     min-height: 84px;
     resize: vertical;

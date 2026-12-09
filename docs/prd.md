@@ -306,6 +306,14 @@ Data anggota dapat mencakup:
 - Tanggal bergabung.
 - Status keanggotaan.
 
+Aturan validasi data anggota:
+
+- NIS hanya berisi angka; angka nol di awal harus dipertahankan.
+- NISN harus tepat 10 digit angka.
+- Nomor telepon harus berisi 11–13 digit angka dan disimpan sebagai teks.
+- Instrumen dan status harus dipilih dari opsi Data Validation pada Google Sheets. Jika aturan tersebut tidak tersedia, opsi dibaca dari nilai yang sudah digunakan pada kolom terkait.
+- Validasi yang sama wajib diterapkan kembali di sisi server.
+
 ### 7.3 Manajemen Grup Band
 
 **Prioritas: Wajib**
@@ -324,6 +332,9 @@ Ketentuan:
 - Sistem harus mendukung 6–10 grup.
 - Riwayat perpindahan anggota sebaiknya tetap dapat ditelusuri.
 - Aturan apakah anggota boleh bergabung dengan lebih dari satu grup: TBD.
+- Nama grup wajib diisi dan harus unik tanpa membedakan kapitalisasi atau spasi di awal/akhir.
+- Deskripsi maksimal 1000 karakter.
+- Status harus dipilih dari opsi Data Validation Google Sheets atau nilai status yang sudah digunakan pada kolom terkait.
 
 ### 7.4 Manajemen Keuangan
 
