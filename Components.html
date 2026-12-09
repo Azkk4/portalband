@@ -89,11 +89,17 @@
       var backdrop = document.getElementById('modalBackdrop');
       document.getElementById('modalTitle').textContent = title || 'Dialog';
       document.getElementById('modalBody').innerHTML = bodyHtml || '';
+      backdrop.setAttribute('data-busy', 'false');
       backdrop.classList.remove('hidden');
+    },
+
+    setModalBusy: function(isBusy) {
+      document.getElementById('modalBackdrop').setAttribute('data-busy', isBusy ? 'true' : 'false');
     },
 
     closeModal: function() {
       var backdrop = document.getElementById('modalBackdrop');
+      if (backdrop.getAttribute('data-busy') === 'true') return;
       backdrop.classList.add('hidden');
       document.getElementById('modalBody').innerHTML = '';
     },

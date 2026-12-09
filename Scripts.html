@@ -171,9 +171,6 @@
 
       var bandView = initializeBandView();
 
-      addButton.disabled = true;
-      addButton.title = "Perubahan ke Google Sheets belum diaktifkan";
-
       function setCounts(memberCount, bandCount) {
         if (kpiMembers) kpiMembers.textContent = memberCount;
         if (kpiBands) kpiBands.textContent = bandCount;
@@ -182,6 +179,7 @@
       }
 
       function setLoadingState() {
+        addButton.disabled = true;
         setCounts("...", "...");
         if (summaryStrip) summaryStrip.textContent = "Memuat anggota dan grup band...";
         resultCount.textContent = "Memuat data...";
@@ -190,6 +188,7 @@
       }
 
       function setErrorState(error) {
+        addButton.disabled = true;
         setCounts("—", "—");
         if (summaryStrip) summaryStrip.textContent = "Data anggota dan grup band gagal dimuat.";
         resultCount.textContent = "Data tidak tersedia";
@@ -235,6 +234,154 @@
           select.appendChild(element);
         });
       }
+
+      function memberField(label, name, value, type, wide) {
+        return '<div class="form-group' + (wide ? ' member-form-wide' : '') + '">' +
+          '<label class="form-label" for="memberField' + name + '">' + UI.escapeHtml(label) + '</label>' +
+          '<input class="form-control" id="memberField' + name + '" name="' + name + '" type="' +
+          (type || 'text') + '" value="' + UI.escapeHtml(value || '') + '" required />' +
+          '</div>';
+      }
+
+      function showMemberForm(mode, member) {
+        var isEdit = mode === "edit";
+        var bandOptions = bands.filter(function(band) {
+          return band.bandId;
+        }).map(function(band) {
+          var selected = member && member.BandID === band.bandId ? ' selected' : '';
+          return '<option value="' + UI.escapeHtml(band.bandId) + '"' + selected + '>' +
+            UI.escapeHtml(band.name || "Nama grup tidak tersedia") + '</option>';
+        }).join("");
+        var body =
+          '<form id="memberCrudForm" novalidate>' +
+            '<div class="member-form-grid">' +
+              memberField("Nama", "Nama", member && member.Nama, "text") +
+              memberField("NIS", "NIS", member && member.NIS, "text") +
+              memberField("NISN", "NISN", member && member.NISN, "text") +
+              memberField("Kelas", "Kelas", member && member.Kelas, "text") +
+              memberField("Tempat Lahir", "TempatLahir", member && member.TempatLahir, "text") +
+              memberField("Tanggal Lahir", "TanggalLahir", member && member.TanggalLahir, "date") +
+              memberField("Instrumen", "Instrumen", member && member.Instrumen, "text") +
+              '<div class="form-group"><label class="form-label" for="memberFieldBandID">Band</label>' +
+                '<select class="form-control" id="memberFieldBandID" name="BandID" required>' +
+                  '<option value="">Pilih grup band</option>' + bandOptions +
+                '</select></div>' +
+              memberField("Nomor Telepon / WhatsApp", "NoTelepon", member && member.NoTelepon, "tel", true) +
+              memberField("Status", "Status", member && member.Status || "Aktif", "text") +
+            '</div>' +
+            '<div class="member-form-actions">' +
+              '<button type="button" class="btn btn-ghost" data-form-cancel>Batal</button>' +
+              '<button type="submit" class="btn btn-primary" data-form-submit>' +
+                (isEdit ? "Simpan Perubahan" : "Tambah Anggota") +
+              '</button>' +
+            '</div>' +
+          '</form>';
+        UI.openModal(isEdit ? "Edit Anggota" : "Tambah Anggota", body);
+
+        var form = document.getElementById("memberCrudForm");
+        form.addEventListener("submit", function(event) {
+          event.preventDefault();
+          if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+          }
+          var values = {};
+          new FormData(form).forEach(function(value, key) {
+            values[key] = String(value).trim();
+          });
+          var submitButton = form.querySelector("[data-form-submit]");
+          var cancelButton = form.querySelector("[data-form-cancel]");
+          submitButton.disabled = true;
+          cancelButton.disabled = true;
+          submitButton.textContent = "Menyimpan...";
+          UI.setModalBusy(true);
+          var runner = window.google.script.run
+            .withSuccessHandler(function(response) {
+              if (!response || !response.success) {
+                UI.setModalBusy(false);
+                submitButton.disabled = false;
+                cancelButton.disabled = false;
+                submitButton.textContent = isEdit ? "Simpan Perubahan" : "Tambah Anggota";
+                UI.toast(response && response.message || "Data anggota gagal disimpan.", "error");
+                return;
+              }
+              UI.setModalBusy(false);
+              UI.closeModal();
+              UI.toast(response.message || "Data anggota berhasil disimpan.", "success");
+              loadPortalData();
+            })
+            .withFailureHandler(function(error) {
+              UI.setModalBusy(false);
+              submitButton.disabled = false;
+              cancelButton.disabled = false;
+              submitButton.textContent = isEdit ? "Simpan Perubahan" : "Tambah Anggota";
+              UI.toast(error && error.message || "Data anggota gagal disimpan.", "error");
+            });
+          if (isEdit) runner.updateMember(member.ID, values);
+          else runner.createMember(values);
+        });
+        form.querySelector("[data-form-cancel]").addEventListener("click", UI.closeModal);
+      }
+
+      function editMember(id) {
+        UI.openModal("Memuat Anggota", '<div class="confirm-msg">Memuat data anggota...</div>');
+        window.google.script.run
+          .withSuccessHandler(function(response) {
+            if (!response || !response.success || !response.data) {
+              UI.closeModal();
+              UI.toast(response && response.message || "Data anggota gagal dimuat.", "error");
+              return;
+            }
+            showMemberForm("edit", response.data);
+          })
+          .withFailureHandler(function(error) {
+            UI.closeModal();
+            UI.toast(error && error.message || "Data anggota gagal dimuat.", "error");
+          })
+          .getMemberById(id);
+      }
+
+      function deleteMember(id) {
+        UI.openModal("Menghapus Anggota", '<div class="confirm-msg">Menghapus data anggota...</div>');
+        UI.setModalBusy(true);
+        window.google.script.run
+          .withSuccessHandler(function(response) {
+            UI.setModalBusy(false);
+            UI.closeModal();
+            if (!response || !response.success) {
+              UI.toast(response && response.message || "Data anggota gagal dihapus.", "error");
+              return;
+            }
+            UI.toast(response.message || "Data anggota berhasil dihapus.", "success");
+            loadPortalData();
+          })
+          .withFailureHandler(function(error) {
+            UI.setModalBusy(false);
+            UI.closeModal();
+            UI.toast(error && error.message || "Data anggota gagal dihapus.", "error");
+          })
+          .deleteMember(id);
+      }
+
+      addButton.addEventListener("click", function() {
+        showMemberForm("create", null);
+      });
+      tableBody.addEventListener("click", function(event) {
+        var button = event.target.closest("[data-member-action]");
+        if (!button) return;
+        var id = button.getAttribute("data-member-id");
+        if (button.getAttribute("data-member-action") === "edit") {
+          editMember(id);
+        } else {
+          UI.confirm({
+            title: "Hapus Anggota",
+            message: "Hapus data anggota ini dari Google Sheets? Tindakan ini tidak dapat dibatalkan.",
+            confirmText: "Hapus Anggota",
+            danger: true,
+            onConfirm: function() { deleteMember(id); }
+          });
+        }
+      });
 
       function renderMembers() {
         if (!dataLoaded) return;
@@ -306,10 +453,10 @@
             '<td>' + UI.escapeHtml(bandName) + '</td>' +
             '<td>' + statusBadge + '</td>' +
             '<td><div class="member-actions">' +
-              '<button type="button" class="btn btn-ghost btn-sm" title="Fitur belum tersedia" disabled aria-disabled="true">' +
+              '<button type="button" class="btn btn-ghost btn-sm" title="Edit anggota" data-member-action="edit" data-member-id="' + UI.escapeHtml(member.id) + '">' +
                 UI.icon("edit", 14) + '<span class="btn-label">Edit</span>' +
               '</button>' +
-              '<button type="button" class="btn btn-danger btn-sm" title="Fitur belum tersedia" disabled aria-disabled="true">' +
+              '<button type="button" class="btn btn-danger btn-sm" title="Hapus anggota" data-member-action="delete" data-member-id="' + UI.escapeHtml(member.id) + '">' +
                 UI.icon("trash", 14) + '<span class="btn-label">Hapus</span>' +
               '</button>' +
             '</div></td>' +
@@ -323,6 +470,7 @@
           return;
         }
 
+        addButton.disabled = false;
         bands = payload.bands.map(function(row) {
           row = row || {};
           return {
@@ -442,24 +590,23 @@
         };
       }
 
-      addButton.disabled = true;
-      addButton.title = "Pengelolaan grup band belum tersedia";
-
       function setLoadingState() {
         dataLoaded = false;
+        addButton.disabled = true;
         summaryStrip.textContent = "Memuat ringkasan grup band...";
         resultCount.textContent = "Memuat data...";
-        tableBody.innerHTML = '<tr><td colspan="5">' + UI.renderSkeleton(3) + "</td></tr>";
+        tableBody.innerHTML = '<tr><td colspan="6">' + UI.renderSkeleton(3) + "</td></tr>";
       }
 
       function setErrorState(error) {
         dataLoaded = false;
+        addButton.disabled = true;
         summaryStrip.textContent = "Data grup band gagal dimuat.";
         resultCount.textContent = "Data tidak tersedia";
         var message = error && error.message
           ? String(error.message)
           : "Periksa koneksi Google Sheets, lalu coba lagi.";
-        tableBody.innerHTML = '<tr><td colspan="5">' + UI.renderErrorState({
+        tableBody.innerHTML = '<tr><td colspan="6">' + UI.renderErrorState({
           title: "Gagal memuat grup band",
           description: message,
           retryFn: "reloadPortalData()"
@@ -483,6 +630,104 @@
           option.textContent = value;
           statusFilter.appendChild(option);
         });
+      }
+
+      function showBandForm(band) {
+        var isEdit = !!band;
+        var body =
+          '<form id="bandCrudForm" novalidate>' +
+            '<div class="member-form-grid">' +
+              '<div class="form-group member-form-wide">' +
+                '<label class="form-label" for="bandFieldNamaBand">Nama Band</label>' +
+                '<input class="form-control" id="bandFieldNamaBand" name="NamaBand" type="text" value="' +
+                  UI.escapeHtml(band && band.name || '') + '" required />' +
+              '</div>' +
+              '<div class="form-group member-form-wide">' +
+                '<label class="form-label" for="bandFieldDeskripsi">Deskripsi</label>' +
+                '<textarea class="form-control" id="bandFieldDeskripsi" name="Deskripsi">' +
+                  UI.escapeHtml(band && band.description || '') +
+                '</textarea>' +
+              '</div>' +
+              '<div class="form-group member-form-wide">' +
+                '<label class="form-label" for="bandFieldStatus">Status</label>' +
+                '<input class="form-control" id="bandFieldStatus" name="Status" type="text" value="' +
+                  UI.escapeHtml(band && band.status || "Aktif") + '" />' +
+              '</div>' +
+            '</div>' +
+            '<div class="member-form-actions">' +
+              '<button type="button" class="btn btn-ghost" data-band-cancel>Batal</button>' +
+              '<button type="submit" class="btn btn-primary" data-band-submit>' +
+                (isEdit ? "Simpan Perubahan" : "Tambah Grup Band") +
+              '</button>' +
+            '</div>' +
+          '</form>';
+        UI.openModal(isEdit ? "Edit Grup Band" : "Tambah Grup Band", body);
+
+        var form = document.getElementById("bandCrudForm");
+        form.addEventListener("submit", function(event) {
+          event.preventDefault();
+          if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+          }
+          var values = {};
+          new FormData(form).forEach(function(value, key) {
+            values[key] = String(value).trim();
+          });
+          var submitButton = form.querySelector("[data-band-submit]");
+          var cancelButton = form.querySelector("[data-band-cancel]");
+          submitButton.disabled = true;
+          cancelButton.disabled = true;
+          submitButton.textContent = "Menyimpan...";
+          UI.setModalBusy(true);
+          var runner = window.google.script.run
+            .withSuccessHandler(function(response) {
+              if (!response || !response.success) {
+                UI.setModalBusy(false);
+                submitButton.disabled = false;
+                cancelButton.disabled = false;
+                submitButton.textContent = isEdit ? "Simpan Perubahan" : "Tambah Grup Band";
+                UI.toast(response && response.message || "Data grup band gagal disimpan.", "error");
+                return;
+              }
+              UI.setModalBusy(false);
+              UI.closeModal();
+              UI.toast(response.message || "Data grup band berhasil disimpan.", "success");
+              loadPortalData();
+            })
+            .withFailureHandler(function(error) {
+              UI.setModalBusy(false);
+              submitButton.disabled = false;
+              cancelButton.disabled = false;
+              submitButton.textContent = isEdit ? "Simpan Perubahan" : "Tambah Grup Band";
+              UI.toast(error && error.message || "Data grup band gagal disimpan.", "error");
+            });
+          if (isEdit) runner.updateBand(band.bandId, values);
+          else runner.createBand(values);
+        });
+        form.querySelector("[data-band-cancel]").addEventListener("click", UI.closeModal);
+      }
+
+      function deleteBand(bandId) {
+        UI.openModal("Menghapus Grup Band", '<div class="confirm-msg">Menghapus grup band...</div>');
+        UI.setModalBusy(true);
+        window.google.script.run
+          .withSuccessHandler(function(response) {
+            UI.setModalBusy(false);
+            UI.closeModal();
+            if (!response || !response.success) {
+              UI.toast(response && response.message || "Grup band gagal dihapus.", "error");
+              return;
+            }
+            UI.toast(response.message || "Grup band berhasil dihapus.", "success");
+            loadPortalData();
+          })
+          .withFailureHandler(function(error) {
+            UI.setModalBusy(false);
+            UI.closeModal();
+            UI.toast(error && error.message || "Grup band gagal dihapus.", "error");
+          })
+          .deleteBand(bandId);
       }
 
       function renderBands() {
@@ -524,7 +769,7 @@
         resultCount.textContent = "Menampilkan " + filtered.length + " dari " + bands.length + " grup band";
 
         if (!filtered.length) {
-          tableBody.innerHTML = '<tr><td colspan="5">' + UI.renderEmptyState({
+          tableBody.innerHTML = '<tr><td colspan="6">' + UI.renderEmptyState({
             icon: "band",
             title: hasActiveFilter ? "Grup band tidak ditemukan" : "Belum ada data grup band",
             description: hasActiveFilter
@@ -545,6 +790,14 @@
             '<td>' + UI.escapeHtml(band.description || "—") + '</td>' +
             '<td><span class="badge badge-indigo">' + memberCount + '</span></td>' +
             '<td>' + UI.badge(status, status.toLowerCase() === "aktif" ? "green" : "gray") + '</td>' +
+            '<td><div class="member-actions">' +
+              '<button type="button" class="btn btn-ghost btn-sm" title="Edit grup band" data-band-action="edit" data-band-id="' + UI.escapeHtml(band.bandId) + '">' +
+                UI.icon("edit", 14) + '<span class="btn-label">Edit</span>' +
+              '</button>' +
+              '<button type="button" class="btn btn-danger btn-sm" title="Hapus grup band" data-band-action="delete" data-band-id="' + UI.escapeHtml(band.bandId) + '">' +
+                UI.icon("trash", 14) + '<span class="btn-label">Hapus</span>' +
+              '</button>' +
+            '</div></td>' +
           '</tr>';
         }).join("");
       }
@@ -553,6 +806,7 @@
         bands = nextBands;
         members = nextMembers;
         dataLoaded = true;
+        addButton.disabled = false;
         populateStatusFilter();
         renderBands();
       }
@@ -560,6 +814,43 @@
       searchInput.addEventListener("input", renderBands);
       statusFilter.addEventListener("change", renderBands);
       memberCountFilter.addEventListener("change", renderBands);
+      addButton.addEventListener("click", function() {
+        showBandForm(null);
+      });
+      tableBody.addEventListener("click", function(event) {
+        var button = event.target.closest("[data-band-action]");
+        if (!button) return;
+        var bandId = button.getAttribute("data-band-id");
+        var action = button.getAttribute("data-band-action");
+        var band = bands.find(function(item) { return item.bandId === bandId; });
+        if (!band) {
+          UI.toast("Grup band tidak ditemukan. Muat ulang data, lalu coba lagi.", "error");
+          return;
+        }
+        if (action === "edit") {
+          showBandForm(band);
+          return;
+        }
+        var memberCount = members.filter(function(member) {
+          return member.bandId === bandId;
+        }).length;
+        if (memberCount) {
+          UI.confirm({
+            title: "Grup Band Belum Dapat Dihapus",
+            message: "Grup band ini masih memiliki " + memberCount +
+              " anggota. Pindahkan anggota ke band lain terlebih dahulu.",
+            confirmText: "Mengerti"
+          });
+          return;
+        }
+        UI.confirm({
+          title: "Hapus Grup Band",
+          message: "Hapus grup band ini dari Google Sheets? Tindakan ini tidak dapat dibatalkan.",
+          confirmText: "Hapus Grup Band",
+          danger: true,
+          onConfirm: function() { deleteBand(bandId); }
+        });
+      });
       resetButton.addEventListener("click", function() {
         searchInput.value = "";
         statusFilter.value = "";
