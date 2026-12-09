@@ -54,40 +54,91 @@ function getAllowedOptions_(sheet, field) {
     throw new Error("Kolom " + field + " tidak ditemukan pada sheet " + sheet.getName() + ".");
   }
 
-  const options = [];
-  const validationRows = Math.min(Math.max(sheet.getMaxRows() - 1, 1), 5000);
+  const validationRows = Math.max(sheet.getMaxRows() - 1, 1);
   const validations = sheet
     .getRange(2, column + 1, validationRows, 1)
     .getDataValidations();
-  validations.forEach((row) => {
+  let allowedOptions = null;
+  let validationRule = null;
+  const missingRows = [];
+  validations.forEach((row, index) => {
     const rule = row[0];
-    if (!rule) return;
-    const criteria = rule.getCriteriaType();
-    const values = rule.getCriteriaValues();
-    if (criteria === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) {
-      (values[0] || []).forEach((value) => options.push(String(value)));
-    } else if (criteria === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE && values[0]) {
-      const sourceRange = values[0];
-      const sourceRows = Math.min(sourceRange.getNumRows(), 1000);
-      const sourceColumns = Math.min(sourceRange.getNumColumns(), 20);
+    if (!rule) {
+      missingRows.push(index + 2);
+      return;
+    }
+    const options = getOptionsFromValidationRule_(rule, sheet, field);
+    if (!allowedOptions) {
+      allowedOptions = options;
+      validationRule = rule;
+      return;
+    }
+    if (options.slice().sort().join("\u0000") !== allowedOptions.slice().sort().join("\u0000")) {
+      throw new Error(
+        "Opsi Data Validation pada kolom " + field + " tidak konsisten. Samakan daftar pilihan di Google Sheets."
+      );
+    }
+  });
+
+  if (!allowedOptions) {
+    allowedOptions = getConfiguredEnumOptions_(sheet, field);
+    if (!allowedOptions.length) return [];
+    validationRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(allowedOptions, true)
+      .setAllowInvalid(false)
+      .setHelpText("Pilih nilai dari daftar yang tersedia.")
+      .build();
+  }
+
+  applyValidationToMissingRows_(sheet, column + 1, missingRows, validationRule);
+  return allowedOptions;
+}
+
+function getOptionsFromValidationRule_(rule, sheet, field) {
+  const criteria = rule.getCriteriaType();
+  const values = rule.getCriteriaValues();
+  if (criteria === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) {
+    return uniqueOptionValues_(values[0] || []);
+  }
+  if (criteria === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE && values[0]) {
+    const sourceRange = values[0];
+    const sourceRows = Math.min(sourceRange.getNumRows(), 1000);
+    const sourceColumns = Math.min(sourceRange.getNumColumns(), 20);
+    return uniqueOptionValues_(
       sourceRange.getSheet().getRange(
         sourceRange.getRow(),
         sourceRange.getColumn(),
         sourceRows,
         sourceColumns
-      ).getDisplayValues().forEach((optionRow) => {
-        optionRow.forEach((value) => options.push(String(value)));
-      });
+      ).getDisplayValues().reduce((all, row) => all.concat(row), [])
+    );
+  }
+  throw new Error(
+    "Aturan Data Validation pada kolom " + field + " di sheet " + sheet.getName() +
+    " bukan daftar pilihan. Periksa konfigurasi kolom tersebut."
+  );
+}
+
+function getConfiguredEnumOptions_(sheet, field) {
+  const config = CONFIG.ENUMS || {};
+  const optionsBySheet = sheet.getName() === CONFIG.SHEETS.MEMBERS
+    ? { Instrumen: config.MEMBER_INSTRUMENTS, Status: config.MEMBER_STATUSES }
+    : { Status: config.BAND_STATUSES };
+  return uniqueOptionValues_(optionsBySheet[field] || []);
+}
+
+function applyValidationToMissingRows_(sheet, column, rows, rule) {
+  if (!rows.length) return;
+  let start = rows[0];
+  let previous = start;
+  rows.slice(1).forEach((row) => {
+    if (row !== previous + 1) {
+      sheet.getRange(start, column, previous - start + 1, 1).setDataValidation(rule);
+      start = row;
     }
+    previous = row;
   });
-
-  const uniqueOptions = uniqueOptionValues_(options);
-  if (uniqueOptions.length) return uniqueOptions;
-
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return [];
-  const storedValues = sheet.getRange(2, column + 1, lastRow - 1, 1).getDisplayValues();
-  return uniqueOptionValues_(storedValues.map((row) => row[0]));
+  sheet.getRange(start, column, previous - start + 1, 1).setDataValidation(rule);
 }
 
 function uniqueOptionValues_(values) {
@@ -169,8 +220,9 @@ function getMemberFieldColumns_(headers) {
 
 function getBandFieldColumns_(headers) {
   const columns = {};
-  ["BandID", "NamaBand", "Deskripsi", "Status", "CreatedAt", "UpdatedAt"].forEach((field) => {
+  ["No", "BandID", "NamaBand", "Deskripsi", "Status", "CreatedAt", "UpdatedAt"].forEach((field) => {
     const index = headers[field.toLowerCase()];
+    if (field === "No" && index === undefined) return;
     if (index === undefined) {
       throw new Error("Kolom wajib tidak ditemukan pada sheet GrupBand: " + field);
     }
@@ -200,7 +252,7 @@ function validateRecord_(data, fields, requiredFields) {
   const exactFields = ["NIS", "NISN", "NoTelepon", "Instrumen", "Status", "BandID"];
   requiredFields.forEach((field) => {
     const rawValue = data[field] === undefined || data[field] === null ? "" : String(data[field]);
-    if (!rawValue.trim()) throw new Error(field + " wajib diisi.");
+    if (!rawValue.trim()) throw fieldValidationError_(field, field + " wajib diisi.");
     record[field] = exactFields.indexOf(field) !== -1 ? rawValue : rawValue.trim();
   });
   fields.forEach((field) => {
@@ -212,7 +264,13 @@ function validateRecord_(data, fields, requiredFields) {
   return record;
 }
 
-function assertUniqueValue_(sheet, column, value, ignoredRow, label, caseInsensitive) {
+function fieldValidationError_(field, message) {
+  const error = new Error(message);
+  error.field = field;
+  return error;
+}
+
+function assertUniqueValue_(sheet, column, value, ignoredRow, label, caseInsensitive, field) {
   if (!value) return;
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return;
@@ -223,7 +281,7 @@ function assertUniqueValue_(sheet, column, value, ignoredRow, label, caseInsensi
     const current = String(row[0]).trim();
     const comparable = caseInsensitive ? current.toLowerCase() : current;
     if (rowNumber !== ignoredRow && comparable === sought) {
-      throw new Error(label + " sudah digunakan.");
+      throw fieldValidationError_(field || label, label + " sudah digunakan.");
     }
   });
 }
@@ -231,11 +289,18 @@ function assertUniqueValue_(sheet, column, value, ignoredRow, label, caseInsensi
 function validateEnumValue_(sheet, field, value, label) {
   const options = getAllowedOptions_(sheet, field);
   if (!options.length) {
-    throw new Error("Belum ada opsi " + label + " yang diizinkan. Atur Data Validation pada Google Sheets.");
+    throw fieldValidationError_(
+      field,
+      "Belum ada opsi " + label + " yang diizinkan. Atur Data Validation pada Google Sheets."
+    );
   }
   if (options.indexOf(value) === -1) {
-    throw new Error(label + " harus dipilih dari opsi yang tersedia.");
+    throw fieldValidationError_(field, label + " harus dipilih dari opsi yang tersedia.");
   }
+}
+
+function ensureEnumValidations_(sheet, fields) {
+  fields.forEach((field) => getAllowedOptions_(sheet, field));
 }
 
 function findMemberById_(id) {
@@ -264,7 +329,7 @@ function getMembers() {
     Instrumen: member.Instrumen || "",
     BandID: member.BandID || "",
     Status: member.Status || ""
-  }));
+  })).filter((member) => String(member.ID).trim() !== "");
 }
 
 function getMemberById(id) {
@@ -310,7 +375,9 @@ function mutationResponse_(operation) {
   try {
     return withWriteLock_(operation);
   } catch (error) {
-    return { success: false, message: error.message || "Operasi gagal. Silakan coba kembali." };
+    const response = { success: false, message: error.message || "Operasi gagal. Silakan coba kembali." };
+    if (error.field) response.field = error.field;
+    return response;
   }
 }
 
@@ -326,22 +393,57 @@ function makeUniqueId_(prefix, sheet, idColumn) {
   return id;
 }
 
+function getIdRecordRows_(sheet, idColumn) {
+  const maxRows = sheet.getMaxRows();
+  if (maxRows < 2) return [];
+  const ids = sheet.getRange(2, idColumn + 1, maxRows - 1, 1).getDisplayValues();
+  return ids.reduce((rows, row, index) => {
+    if (String(row[0]).trim()) rows.push(index + 2);
+    return rows;
+  }, []);
+}
+
+function findNextRecordAppendRow_(sheet, idColumn, numberColumn) {
+  const idRows = getIdRecordRows_(sheet, idColumn);
+  const startRow = idRows.length ? idRows[idRows.length - 1] + 1 : 2;
+  const maxRows = sheet.getMaxRows();
+  const width = sheet.getLastColumn();
+  for (let rowNumber = startRow; rowNumber <= maxRows; rowNumber += 1) {
+    const rowRange = sheet.getRange(rowNumber, 1, 1, width);
+    const values = rowRange.getValues()[0];
+    const formulas = rowRange.getFormulas()[0];
+    const isAvailable = values.every((value, index) => {
+      if (index === idColumn) return !String(value || "").trim() && !formulas[index];
+      if (index === numberColumn && formulas[index]) return true;
+      return !String(value === null || value === undefined ? "" : value).trim() && !formulas[index];
+    });
+    if (isAvailable) return rowNumber;
+  }
+
+  sheet.insertRowsAfter(maxRows, 1);
+  return maxRows + 1;
+}
+
+function renumberRecords_(sheet, idColumn, numberColumn) {
+  if (numberColumn === undefined) return;
+  const rows = getIdRecordRows_(sheet, idColumn);
+  rows.forEach((rowNumber, index) => {
+    sheet.getRange(rowNumber, numberColumn + 1).setValue(index + 1);
+  });
+}
+
 function writeRecord_(sheet, rowNumber, columns, values, isNew) {
   const width = sheet.getLastColumn();
   const rowRange = isNew ? null : sheet.getRange(rowNumber, 1, 1, width);
   const row = isNew ? new Array(width).fill("") : rowRange.getValues()[0];
   if (!isNew) {
     rowRange.getFormulas()[0].forEach((formula, index) => {
-      if (formula) row[index] = formula;
+      if (formula && index !== columns.No) row[index] = formula;
     });
   }
   Object.keys(values).forEach((field) => {
     if (columns[field] !== undefined) row[columns[field]] = values[field];
   });
-  if (isNew && columns.No !== undefined) {
-    row[columns.No] = "=ROW()-1";
-  }
-
   ["ID", "NIS", "NISN", "TanggalLahir", "NoTelepon", "BandID"].forEach((field) => {
     if (columns[field] !== undefined) {
       sheet.getRange(rowNumber, columns[field] + 1).setNumberFormat("@");
@@ -364,27 +466,34 @@ function validateMemberData_(data, memberSheet, memberColumns, ignoredRow) {
       parsedBirthDate.getUTCFullYear() !== Number(birthDateParts[1]) ||
       parsedBirthDate.getUTCMonth() !== Number(birthDateParts[2]) - 1 ||
       parsedBirthDate.getUTCDate() !== Number(birthDateParts[3])) {
-    throw new Error("Tanggal lahir harus menggunakan tanggal yang valid.");
+    throw fieldValidationError_("TanggalLahir", "Tanggal lahir harus menggunakan tanggal yang valid.");
   }
   ["NIS", "NISN"].forEach((field) => {
     if (memberColumns[field] === undefined) throw new Error("Kolom " + field + " belum tersedia.");
     assertUniqueValue_(memberSheet, memberColumns[field], record[field], ignoredRow, field, false);
   });
   if (!/^\d+$/.test(record.NIS)) {
-    throw new Error("NIS hanya boleh berisi angka.");
+    throw fieldValidationError_("NIS", "NIS hanya boleh berisi angka.");
   }
   if (!/^\d{10}$/.test(record.NISN)) {
-    throw new Error("NISN harus tepat 10 digit angka.");
+    throw fieldValidationError_("NISN", "NISN harus tepat 10 digit angka.");
   }
   if (!/^\d{11,13}$/.test(record.NoTelepon)) {
-    throw new Error("Nomor telepon harus terdiri dari 11 sampai 13 digit angka.");
+    throw fieldValidationError_("NoTelepon", "Nomor telepon harus terdiri dari 11 sampai 13 digit angka.");
   }
   validateEnumValue_(memberSheet, "Instrumen", record.Instrumen, "instrumen");
   validateEnumValue_(memberSheet, "Status", record.Status, "status anggota");
 
   const bandSheet = getRequiredSheet_(CONFIG.SHEETS.BANDS);
   const bandColumns = getBandFieldColumns_(getHeaderMap_(bandSheet));
-  findUniqueRowById_(bandSheet, record.BandID, bandColumns.BandID);
+  try {
+    findUniqueRowById_(bandSheet, record.BandID, bandColumns.BandID);
+  } catch (error) {
+    if (error.message.indexOf("tidak ditemukan") !== -1) {
+      throw fieldValidationError_("BandID", "Band yang dipilih tidak tersedia.");
+    }
+    throw error;
+  }
   return record;
 }
 
@@ -393,12 +502,15 @@ function createMember(data) {
     const sheet = getRequiredSheet_(CONFIG.SHEETS.MEMBERS);
     const headers = ensureMemberColumns_(sheet);
     const columns = getMemberFieldColumns_(headers);
-    const record = validateMemberData_(data, sheet, columns, null);
+    const submittedData = Object.assign({}, data || {}, { Status: "Aktif" });
+    const record = validateMemberData_(submittedData, sheet, columns, null);
     record.ID = makeUniqueId_("MBR", sheet, columns.ID);
     record.CreatedAt = new Date();
     record.UpdatedAt = new Date();
-    const rowNumber = sheet.getLastRow() + 1;
+    const rowNumber = findNextRecordAppendRow_(sheet, columns.ID, columns.No);
+    ensureEnumValidations_(sheet, ["Instrumen", "Status"]);
     writeRecord_(sheet, rowNumber, columns, record, true);
+    renumberRecords_(sheet, columns.ID, columns.No);
     return { success: true, message: "Data anggota berhasil ditambahkan.", id: record.ID };
   });
 }
@@ -425,6 +537,7 @@ function deleteMember(id) {
     const columns = getMemberFieldColumns_(getHeaderMap_(sheet));
     const rowNumber = findUniqueRowById_(sheet, normalizedId, columns.ID);
     sheet.deleteRow(rowNumber);
+    renumberRecords_(sheet, columns.ID, columns.No);
     return { success: true, message: "Data anggota berhasil dihapus." };
   });
 }
@@ -432,7 +545,10 @@ function deleteMember(id) {
 function validateBandData_(data) {
   const record = validateRecord_(data, ["NamaBand", "Deskripsi", "Status"], ["NamaBand", "Status"]);
   if (record.Deskripsi.length > CONFIG.MAX_BAND_DESCRIPTION_LENGTH) {
-    throw new Error("Deskripsi band maksimal " + CONFIG.MAX_BAND_DESCRIPTION_LENGTH + " karakter.");
+    throw fieldValidationError_(
+      "Deskripsi",
+      "Deskripsi band maksimal " + CONFIG.MAX_BAND_DESCRIPTION_LENGTH + " karakter."
+    );
   }
   validateEnumValue_(getRequiredSheet_(CONFIG.SHEETS.BANDS), "Status", record.Status, "status grup band");
   return record;
@@ -443,11 +559,14 @@ function createBand(data) {
     const sheet = getRequiredSheet_(CONFIG.SHEETS.BANDS);
     const columns = getBandFieldColumns_(getHeaderMap_(sheet));
     const record = validateBandData_(data);
-    assertUniqueValue_(sheet, columns.NamaBand, record.NamaBand, null, "Nama band", true);
+    assertUniqueValue_(sheet, columns.NamaBand, record.NamaBand, null, "Nama band", true, "NamaBand");
     record.BandID = makeUniqueId_("BND", sheet, columns.BandID);
     record.CreatedAt = new Date();
     record.UpdatedAt = new Date();
-    writeRecord_(sheet, sheet.getLastRow() + 1, columns, record, false);
+    const rowNumber = findNextRecordAppendRow_(sheet, columns.BandID, columns.No);
+    ensureEnumValidations_(sheet, ["Status"]);
+    writeRecord_(sheet, rowNumber, columns, record, true);
+    renumberRecords_(sheet, columns.BandID, columns.No);
     return { success: true, message: "Grup band berhasil ditambahkan.", id: record.BandID };
   });
 }
@@ -460,7 +579,7 @@ function updateBand(id, data) {
     const columns = getBandFieldColumns_(getHeaderMap_(sheet));
     const rowNumber = findUniqueRowById_(sheet, normalizedId, columns.BandID);
     const record = validateBandData_(data);
-    assertUniqueValue_(sheet, columns.NamaBand, record.NamaBand, rowNumber, "Nama band", true);
+    assertUniqueValue_(sheet, columns.NamaBand, record.NamaBand, rowNumber, "Nama band", true, "NamaBand");
     record.UpdatedAt = new Date();
     writeRecord_(sheet, rowNumber, columns, record, false);
     return { success: true, message: "Data grup band berhasil diperbarui.", id: normalizedId };
@@ -491,6 +610,7 @@ function deleteBand(id) {
       }
     }
     bandSheet.deleteRow(rowNumber);
+    renumberRecords_(bandSheet, bandColumns.BandID, bandColumns.No);
     return { success: true, message: "Grup band berhasil dihapus." };
   });
 }

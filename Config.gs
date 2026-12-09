@@ -7,4 +7,10 @@ const CONFIG = {
   },
 
   MAX_BAND_DESCRIPTION_LENGTH: 1000,
+
+  ENUMS: {
+    MEMBER_INSTRUMENTS: [],
+    MEMBER_STATUSES: [],
+    BAND_STATUSES: [],
+  },
 };

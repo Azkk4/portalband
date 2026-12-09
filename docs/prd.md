@@ -311,8 +311,10 @@ Aturan validasi data anggota:
 - NIS hanya berisi angka; angka nol di awal harus dipertahankan.
 - NISN harus tepat 10 digit angka.
 - Nomor telepon harus berisi 11–13 digit angka dan disimpan sebagai teks.
-- Instrumen dan status harus dipilih dari opsi Data Validation pada Google Sheets. Jika aturan tersebut tidak tersedia, opsi dibaca dari nilai yang sudah digunakan pada kolom terkait.
+- Instrumen dan status harus dipilih dari opsi Data Validation pada Google Sheets. Jika aturan tidak tersedia, gunakan daftar konfigurasi enum terpusat tanpa menyimpulkan opsi dari data lama.
 - Validasi yang sama wajib diterapkan kembali di sisi server.
+- Saat anggota ditambahkan, status awal adalah Aktif; saat diedit, status tetap dapat dipilih dari opsi yang sah.
+- NIS, NISN, dan nomor telepon dimasukkan sebagai teks numerik agar angka nol di awal tetap tersimpan.
 
 ### 7.3 Manajemen Grup Band
 

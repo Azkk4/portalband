@@ -178,6 +178,7 @@
       var bandView = initializeBandView({
         formField: formField,
         formSelect: formSelect,
+        fieldFeedback: fieldFeedback,
         attachFieldValidation: attachFieldValidation,
         bandValidators: bandValidators,
         getBandStatuses: function() { return portalOptions.bandStatuses; },
@@ -267,12 +268,14 @@
           '</div>';
       }
 
-      function formSelect(label, name, options, currentValue, placeholder, wide) {
+      function formSelect(label, name, options, currentValue, placeholder, wide, controlOptions) {
+        var selectConfig = controlOptions || {};
+        var controlName = selectConfig.name || name;
         var allowed = Array.isArray(options) ? options : [];
         var hasCurrent = allowed.some(function(option) {
           return option.value === currentValue;
         });
-        var currentOption = currentValue && !hasCurrent
+        var currentOption = currentValue && !hasCurrent && selectConfig.allowCurrentOption !== false
           ? '<option value="' + UI.escapeHtml(currentValue) + '" selected>' +
               UI.escapeHtml(currentValue) + ' (nilai saat ini)' +
             '</option>'
@@ -283,12 +286,29 @@
             UI.escapeHtml(option.label) + '</option>';
         }).join("");
         return '<div class="form-group' + (wide ? ' member-form-wide' : '') +
-          '" data-field="' + name + '">' +
-          '<label class="form-label" for="field' + name + '">' + UI.escapeHtml(label) + '</label>' +
-          '<select class="form-control" id="field' + name + '" name="' + name + '" required>' +
+          '" data-field="' + controlName + '">' +
+          '<label class="form-label" for="field' + controlName + '">' + UI.escapeHtml(label) + '</label>' +
+          '<select class="form-control" id="field' + controlName + '" name="' + controlName + '"' +
+            (selectConfig.disabled ? ' disabled aria-disabled="true"' : '') + ' required>' +
             '<option value="">' + UI.escapeHtml(placeholder) + '</option>' + currentOption + choices +
           '</select><div class="field-error" data-field-error="' + name + '" aria-live="polite"></div>' +
           '</div>';
+      }
+
+      function attachNumericOnly(form, names) {
+        form.addEventListener("input", function(event) {
+          var input = event.target;
+          if (!input || names.indexOf(input.name) === -1) return;
+          var cursor = input.selectionStart;
+          var beforeCursor = input.value.slice(0, cursor).replace(/[^0-9]/g, "");
+          var digits = input.value.replace(/[^0-9]/g, "");
+          if (input.maxLength > 0) digits = digits.slice(0, input.maxLength);
+          if (input.value !== digits) {
+            input.value = digits;
+            var nextCursor = Math.min(beforeCursor.length, digits.length);
+            input.setSelectionRange(nextCursor, nextCursor);
+          }
+        });
       }
 
       function fieldFeedback(form, name, message) {
@@ -353,8 +373,8 @@
           date.getUTCDate() === Number(parts[3]);
       }
 
-      function memberValidators() {
-        return {
+      function memberValidators(isEdit) {
+        var validators = {
           Nama: requiredValue("Nama"),
           NIS: numericValue("NIS", /^\d+$/, "NIS hanya boleh berisi angka."),
           NISN: numericValue("NISN", /^\d{10}$/, "NISN harus tepat 10 digit angka."),
@@ -366,9 +386,10 @@
           },
           Instrumen: enumValue("Instrumen", portalOptions.instruments),
           BandID: enumValue("Band", bands.map(function(band) { return band.bandId; })),
-          NoTelepon: numericValue("Nomor telepon", /^\d{11,13}$/, "Nomor telepon harus terdiri dari 11 sampai 13 digit angka."),
-          Status: enumValue("Status", portalOptions.memberStatuses)
+          NoTelepon: numericValue("Nomor telepon", /^\d{11,13}$/, "Nomor telepon harus terdiri dari 11 sampai 13 digit angka.")
         };
+        validators[isEdit ? "Status" : "StatusDisplay"] = enumValue("Status", portalOptions.memberStatuses);
+        return validators;
       }
 
       function bandValidators() {
@@ -395,10 +416,10 @@
             '<div class="member-form-grid">' +
               formField("Nama", "Nama", member && member.Nama) +
               formField("NIS", "NIS", member && member.NIS, {
-                attributes: ' inputmode="numeric" pattern="[0-9]+"'
+                attributes: ' inputmode="numeric" pattern="[0-9]*"'
               }) +
               formField("NISN", "NISN", member && member.NISN, {
-                attributes: ' inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10"'
+                attributes: ' inputmode="numeric" pattern="[0-9]*" maxlength="10"'
               }) +
               formField("Kelas", "Kelas", member && member.Kelas) +
               formField("Tempat Lahir", "TempatLahir", member && member.TempatLahir) +
@@ -408,13 +429,22 @@
               }), member && member.Instrumen, "Pilih instrumen") +
               formSelect("Band", "BandID", bandOptions, member && member.BandID, "Pilih grup band") +
               formField("Nomor Telepon / WhatsApp", "NoTelepon", member && member.NoTelepon, {
-                type: "tel",
+                type: "text",
                 wide: true,
-                attributes: ' inputmode="numeric" pattern="[0-9]{11,13}" minlength="11" maxlength="13"'
+                attributes: ' inputmode="numeric" pattern="[0-9]*" maxlength="13"'
               }) +
-              formSelect("Status", "Status", portalOptions.memberStatuses.map(function(value) {
-                return { value: value, label: value };
-              }), member && member.Status, "Pilih status") +
+              (isEdit
+                ? formSelect("Status", "Status", portalOptions.memberStatuses.map(function(value) {
+                    return { value: value, label: value };
+                  }), member && member.Status, "Pilih status")
+                : formSelect("Status", "Status", portalOptions.memberStatuses.map(function(value) {
+                    return { value: value, label: value };
+                  }), "Aktif", "Pilih status", false, {
+                    name: "StatusDisplay",
+                    disabled: true,
+                    allowCurrentOption: false
+                  }) +
+                  '<input type="hidden" name="Status" value="Aktif" />') +
             '</div>' +
             '<div class="member-form-actions">' +
               '<button type="button" class="btn btn-ghost" data-form-cancel>Batal</button>' +
@@ -429,7 +459,8 @@
         }
 
         var form = document.getElementById("memberCrudForm");
-        var validateForm = attachFieldValidation(form, memberValidators());
+        attachNumericOnly(form, ["NIS", "NISN", "NoTelepon"]);
+        var validateForm = attachFieldValidation(form, memberValidators(isEdit));
         form.addEventListener("submit", function(event) {
           event.preventDefault();
           if (!validateForm()) return;
@@ -450,6 +481,12 @@
             .withSuccessHandler(function(response) {
               if (!response || !response.success) {
                 UI.setModalBusy(false);
+                if (response && response.field) {
+                  var errorField = response.field === "Status" && !isEdit
+                    ? "StatusDisplay"
+                    : response.field;
+                  fieldFeedback(form, errorField, response.message || "Nilai tidak valid.");
+                }
                 submitButton.disabled = false;
                 cancelButton.disabled = false;
                 submitButton.textContent = isEdit ? "Simpan Perubahan" : "Tambah Anggota";
@@ -845,6 +882,9 @@
             .withSuccessHandler(function(response) {
               if (!response || !response.success) {
                 UI.setModalBusy(false);
+                if (response && response.field) {
+                  validation.fieldFeedback(form, response.field, response.message || "Nilai tidak valid.");
+                }
                 submitButton.disabled = false;
                 cancelButton.disabled = false;
                 submitButton.textContent = isEdit ? "Simpan Perubahan" : "Tambah Grup Band";
