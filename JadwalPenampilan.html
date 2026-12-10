@@ -1,0 +1,78 @@
+<div class="performance-layout">
+  <section class="panel performance-list-panel" aria-label="Daftar penampilan">
+    <div class="panel-head performance-panel-head">
+      <div>
+        <h2 class="panel-title">Daftar Penampilan</h2>
+        <div class="panel-sub">Cari dan kelola agenda acara band</div>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="btnAddPerformance" disabled>
+        <span aria-hidden="true">+</span> Tambah Penampilan
+      </button>
+    </div>
+
+    <div class="performance-filters" id="performanceFilters">
+      <div class="form-group performance-search">
+        <label class="form-label" for="performanceSearch">Pencarian</label>
+        <input class="form-control" id="performanceSearch" type="search"
+          placeholder="Cari acara, band, lokasi, penyelenggara..." />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="performanceDateExact">Tanggal tertentu</label>
+        <input class="form-control" id="performanceDateExact" type="date" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="performanceDateFrom">Dari tanggal</label>
+        <input class="form-control" id="performanceDateFrom" type="date" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="performanceDateTo">Sampai tanggal</label>
+        <input class="form-control" id="performanceDateTo" type="date" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="performanceBandFilter">Grup Band</label>
+        <select class="form-control" id="performanceBandFilter">
+          <option value="">Semua grup</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="performanceStatusFilter">Status</label>
+        <select class="form-control" id="performanceStatusFilter">
+          <option value="">Semua status</option>
+        </select>
+      </div>
+    </div>
+    <div class="member-toolbar-foot performance-toolbar-foot">
+      <span class="badge badge-indigo" id="performanceResultCount" aria-live="polite">Memuat data...</span>
+      <button type="button" class="btn btn-ghost btn-sm hidden" id="btnResetPerformanceFilters">
+        Reset Filter
+      </button>
+    </div>
+    <div class="performance-list" id="performanceList" aria-live="polite">
+      <div class="schedule-loading">Memuat jadwal penampilan...</div>
+    </div>
+  </section>
+
+  <section class="panel performance-calendar-panel" aria-label="Kalender penampilan">
+    <div class="performance-calendar-head">
+      <div>
+        <h2 class="panel-title" id="performanceMonthTitle">Memuat kalender...</h2>
+        <div class="panel-sub">Pilih tanggal untuk melihat agenda</div>
+      </div>
+      <div class="performance-calendar-controls">
+        <button type="button" class="btn btn-ghost btn-sm" id="performanceToday">Hari Ini</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="performancePrevMonth"
+          aria-label="Bulan sebelumnya">&lsaquo;</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="performanceNextMonth"
+          aria-label="Bulan berikutnya">&rsaquo;</button>
+      </div>
+    </div>
+    <div class="performance-calendar" id="performanceCalendar" aria-label="Kalender bulanan"></div>
+    <div class="performance-legend" aria-label="Legenda status penampilan">
+      <span><i class="performance-dot status-preparation"></i>Persiapan</span>
+      <span><i class="performance-dot status-ready"></i>Siap Tampil</span>
+      <span><i class="performance-dot status-done"></i>Selesai</span>
+      <span><i class="performance-dot status-cancelled"></i>Dibatalkan</span>
+    </div>
+    <div class="performance-selected-day" id="performanceSelectedDay" aria-live="polite"></div>
+  </section>
+</div>

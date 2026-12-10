@@ -879,20 +879,7 @@
             data-title="Jadwal Penampilan"
             data-sub="Agenda tampil, pentas seni, lomba &amp; acara sekolah"
           >
-            <div class="panel">
-              <div class="panel-head">
-                <h2 class="panel-title">Jadwal Penampilan</h2>
-              </div>
-              <div class="state-box">
-                <div class="state-title">
-                  Kerangka Halaman Jadwal Penampilan
-                </div>
-                <div class="state-desc">
-                  Pengelolaan acara penampilan, grup yang tampil, lokasi,
-                  tanggal, waktu, dan keterangan akan diimplementasikan.
-                </div>
-              </div>
-            </div>
+            <?!= include('JadwalPenampilan'); ?>
           </section>
 
           <section
@@ -995,6 +982,7 @@
 
     <?!= include('Components'); ?>
     <?!= include('JadwalLatihanScripts'); ?>
+    <?!= include('JadwalPenampilanScripts'); ?>
     <?!= include('Scripts'); ?>
   </body>
 </html>

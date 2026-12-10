@@ -5,6 +5,7 @@ const CONFIG = {
     MEMBERS: "Anggota",
     BANDS: "GrupBand",
     SCHEDULES: "JadwalLatihan",
+    PERFORMANCES: "JadwalPenampilan",
   },
 
   MAX_BAND_DESCRIPTION_LENGTH: 1000,
@@ -15,5 +16,6 @@ const CONFIG = {
     MEMBER_STATUSES: [],
     BAND_STATUSES: [],
     SCHEDULE_STATUSES: ["Terjadwal", "Selesai", "Dibatalkan"],
+    PERFORMANCE_STATUSES: ["Persiapan", "Siap Tampil", "Selesai", "Dibatalkan"],
   },
 };

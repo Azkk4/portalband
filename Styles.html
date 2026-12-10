@@ -947,6 +947,339 @@
     line-height: 1.55;
     margin-bottom: 14px;
   }
+  .performance-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    min-width: 0;
+  }
+  .performance-layout > * {
+    min-width: 0;
+  }
+  .performance-panel-head,
+  .performance-calendar-head,
+  .performance-selected-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .performance-panel-head .btn {
+    flex-shrink: 0;
+  }
+  .performance-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .performance-filters .form-group {
+    min-width: 0;
+    margin-bottom: 0;
+  }
+  .performance-filters .performance-search {
+    grid-column: 1 / -1;
+  }
+  .performance-toolbar-foot {
+    margin-bottom: 12px;
+  }
+  .performance-list {
+    display: grid;
+    gap: 10px;
+    max-height: 68vh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+  .performance-card {
+    display: grid;
+    grid-template-columns: minmax(92px, 30%) minmax(0, 1fr);
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .performance-card:hover,
+  .performance-card:focus-visible {
+    border-color: var(--accent-line);
+    box-shadow: 0 5px 16px rgba(15, 23, 42, 0.08);
+    outline: none;
+    transform: translateY(-1px);
+  }
+  .performance-poster {
+    position: relative;
+    min-width: 0;
+    min-height: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+  .performance-poster img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    object-fit: cover;
+  }
+  .performance-poster-placeholder {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-height: 110px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px;
+    background: linear-gradient(145deg, var(--accent-soft), var(--surface-2));
+    color: var(--accent);
+    text-align: center;
+  }
+  .performance-poster-placeholder[hidden] {
+    display: none;
+  }
+  .performance-poster-placeholder small {
+    color: var(--muted);
+    font-size: 10px;
+  }
+  .performance-card-body {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px;
+  }
+  .performance-card-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+  }
+  .performance-card-title-row h3 {
+    min-width: 0;
+    margin: 0;
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .performance-card-title-row .badge {
+    flex-shrink: 0;
+    font-size: 10px;
+  }
+  .performance-card-band {
+    color: var(--accent);
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .performance-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .performance-card-location {
+    color: var(--muted);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .performance-card-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 5px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+  .performance-card-actions .btn {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  .performance-card-actions .btn span {
+    margin-left: 4px;
+  }
+  .performance-calendar-panel {
+    overflow: hidden;
+  }
+  .performance-calendar-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .performance-calendar-controls .btn {
+    min-width: 36px;
+  }
+  .performance-calendar {
+    margin-top: 16px;
+    min-width: 0;
+  }
+  .performance-weekdays,
+  .performance-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .performance-weekdays {
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .performance-weekdays span {
+    padding: 7px 2px;
+  }
+  .performance-calendar-grid {
+    gap: 4px;
+  }
+  .performance-calendar-day {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: clamp(58px, 6.2vw, 88px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+  }
+  .performance-calendar-day:hover {
+    border-color: var(--accent-line);
+    background: var(--surface-2);
+  }
+  .performance-calendar-day.is-outside {
+    color: var(--muted);
+    opacity: 0.55;
+  }
+  .performance-calendar-day.is-today {
+    box-shadow: inset 0 0 0 1px var(--amber);
+  }
+  .performance-calendar-day.is-selected {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    color: var(--accent);
+  }
+  .performance-day-number {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .performance-day-markers {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+  }
+  .performance-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .performance-dot.status-preparation {
+    background: var(--amber);
+  }
+  .performance-dot.status-ready {
+    background: var(--accent);
+  }
+  .performance-dot.status-done {
+    background: var(--success);
+  }
+  .performance-dot.status-cancelled {
+    background: var(--danger);
+  }
+  .performance-marker-more,
+  .performance-day-count {
+    color: var(--muted);
+    font-size: 9px;
+    line-height: 1;
+  }
+  .performance-day-count {
+    position: absolute;
+    top: 8px;
+    right: 7px;
+  }
+  .performance-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .performance-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .performance-selected-day {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .performance-selected-head h3 {
+    margin: 0 0 3px;
+    color: var(--ink);
+    font-size: 14px;
+  }
+  .performance-day-events {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .performance-day-event {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+  .performance-day-event .performance-dot {
+    margin-top: 5px;
+  }
+  .performance-day-event div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  .performance-day-event strong {
+    color: var(--ink);
+    font-size: 12px;
+  }
+  .performance-day-event span:not(.performance-dot),
+  .performance-day-empty {
+    color: var(--muted);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+  }
+  .performance-day-empty {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+  }
+  .performance-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+  }
+  .performance-form-wide {
+    grid-column: 1 / -1;
+  }
   .list-item {
     display: flex;
     align-items: flex-start;
@@ -1291,6 +1624,12 @@
     .schedule-toolbar .form-group:first-child {
       grid-column: 1 / -1;
     }
+    .performance-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .performance-list {
+      max-height: 60vh;
+    }
   }
 
   @media (min-width: 1024px) and (max-width: 1199px) {
@@ -1303,6 +1642,9 @@
     }
     .schedule-toolbar {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .performance-layout {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -1400,6 +1742,85 @@
     }
     .schedule-toolbar .form-group:first-child {
       grid-column: auto;
+    }
+    .performance-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+    .performance-panel-head,
+    .performance-calendar-head {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+    .performance-panel-head {
+      align-items: stretch;
+    }
+    .performance-panel-head .btn {
+      width: 100%;
+      min-height: 44px;
+    }
+    .performance-filters,
+    .performance-form-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .performance-filters .performance-search {
+      grid-column: auto;
+    }
+    .performance-form-wide {
+      grid-column: auto;
+    }
+    .performance-calendar-head {
+      gap: 10px;
+    }
+    .performance-calendar-controls {
+      width: 100%;
+      justify-content: flex-end;
+    }
+    .performance-calendar-grid {
+      gap: 3px;
+    }
+    .performance-calendar-day {
+      min-height: 52px;
+      gap: 5px;
+      padding: 5px;
+    }
+    .performance-day-number {
+      font-size: 12px;
+    }
+    .performance-day-count {
+      top: 5px;
+      right: 4px;
+      font-size: 8px;
+    }
+    .performance-weekdays {
+      font-size: 10px;
+    }
+    .performance-calendar-panel {
+      padding: 12px;
+    }
+    .performance-calendar-controls .btn {
+      min-height: 40px;
+      padding: 5px 10px;
+    }
+    .performance-card {
+      grid-template-columns: minmax(82px, 30%) minmax(0, 1fr);
+    }
+    .performance-card-body {
+      padding: 8px;
+    }
+    .performance-card-title-row {
+      flex-wrap: wrap;
+    }
+    .performance-card-actions .btn span {
+      display: none;
+    }
+    .performance-card-actions .btn {
+      min-width: 40px;
+      min-height: 40px;
+      justify-content: center;
+    }
+    .performance-legend {
+      gap: 7px 10px;
     }
     .schedule-form-wide {
       grid-column: auto;

@@ -1,0 +1,572 @@
+<script>
+  (function() {
+    "use strict";
+
+    var initialized = false;
+    var loading = false;
+    var dataLoaded = false;
+    var performances = [];
+    var bands = [];
+    var statuses = [];
+    var bandNames = Object.create(null);
+    var calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    var selectedDate = localDateString(new Date());
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    function localDateString(date) {
+      return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") +
+        "-" + String(date.getDate()).padStart(2, "0");
+    }
+
+    function dateLabel(value, options) {
+      var parts = String(value || "").split("-").map(Number);
+      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return value || "Tanggal belum tersedia";
+      return new Intl.DateTimeFormat("id-ID", options || {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      }).format(new Date(parts[0], parts[1] - 1, parts[2]));
+    }
+
+    function escape(value) {
+      return UI.escapeHtml(value === undefined || value === null ? "" : String(value));
+    }
+
+    function setLoading() {
+      loading = true;
+      dataLoaded = false;
+      byId("btnAddPerformance").disabled = true;
+      byId("performanceResultCount").textContent = "Memuat data...";
+      byId("performanceList").innerHTML =
+        '<div class="schedule-loading">' + UI.renderSkeleton(3) + "</div>";
+      byId("performanceCalendar").innerHTML = UI.renderSkeleton(2);
+      byId("performanceSelectedDay").innerHTML = "";
+    }
+
+    function setError(error) {
+      loading = false;
+      dataLoaded = false;
+      var message = error && error.message
+        ? String(error.message)
+        : "Periksa koneksi Google Sheets, lalu coba lagi.";
+      byId("performanceResultCount").textContent = "Data tidak tersedia";
+      byId("performanceList").innerHTML = UI.renderErrorState({
+        title: "Jadwal penampilan gagal dimuat",
+        description: message,
+        retryFn: "window.JadwalPenampilanModule.load()"
+      });
+      byId("performanceCalendar").innerHTML = UI.renderEmptyState({
+        icon: "calendar",
+        title: "Kalender belum tersedia",
+        description: message
+      });
+      byId("performanceSelectedDay").innerHTML = "";
+      var kpi = byId("kpiPenampilan");
+      if (kpi) kpi.textContent = "—";
+    }
+
+    function setSelectOptions(select, placeholder, options, valueField, labelField) {
+      var selected = select.value;
+      select.textContent = "";
+      var first = document.createElement("option");
+      first.value = "";
+      first.textContent = placeholder;
+      select.appendChild(first);
+      options.forEach(function(item) {
+        var option = document.createElement("option");
+        option.value = item[valueField];
+        option.textContent = item[labelField] || item[valueField];
+        if (option.value === selected) option.selected = true;
+        select.appendChild(option);
+      });
+    }
+
+    function handleData(payload) {
+      if (!payload || !Array.isArray(payload.performances) ||
+          !Array.isArray(payload.bands) || !Array.isArray(payload.statuses)) {
+        setError({ message: "Format data jadwal penampilan dari server tidak valid." });
+        return;
+      }
+      loading = false;
+      dataLoaded = true;
+      performances = payload.performances;
+      bands = payload.bands;
+      statuses = payload.statuses;
+      bandNames = Object.create(null);
+      bands.forEach(function(band) {
+        if (band.BandID) bandNames[band.BandID] = band.NamaBand;
+      });
+      setSelectOptions(byId("performanceBandFilter"), "Semua grup", bands, "BandID", "NamaBand");
+      setSelectOptions(byId("performanceStatusFilter"), "Semua status",
+        statuses.map(function(status) { return { value: status, label: status }; }), "value", "label");
+      byId("btnAddPerformance").disabled = false;
+      render();
+    }
+
+    function load() {
+      if (loading) return;
+      setLoading();
+      if (!window.google || !window.google.script || !window.google.script.run) {
+        setError({ message: "Google Apps Script tidak tersedia pada halaman ini." });
+        return;
+      }
+      window.google.script.run
+        .withSuccessHandler(handleData)
+        .withFailureHandler(setError)
+        .getPerformancePageData();
+    }
+
+    function filteredPerformances() {
+      var search = byId("performanceSearch").value.trim().toLowerCase();
+      var exactDate = byId("performanceDateExact").value;
+      var fromDate = byId("performanceDateFrom").value;
+      var toDate = byId("performanceDateTo").value;
+      var bandId = byId("performanceBandFilter").value;
+      var status = byId("performanceStatusFilter").value;
+      return performances.filter(function(item) {
+        var searchable = [
+          item.NamaAcara,
+          bandNames[item.BandID] || "",
+          item.Lokasi,
+          item.Penyelenggara
+        ].join(" ").toLowerCase();
+        return (!search || searchable.indexOf(search) !== -1) &&
+          (!exactDate || item.Tanggal === exactDate) &&
+          (!fromDate || item.Tanggal >= fromDate) &&
+          (!toDate || item.Tanggal <= toDate) &&
+          (!bandId || item.BandID === bandId) &&
+          (!status || item.Status === status);
+      }).sort(function(a, b) {
+        return (a.Tanggal + " " + a.JamMulai).localeCompare(b.Tanggal + " " + b.JamMulai);
+      });
+    }
+
+    function hasFilters() {
+      return !!(
+        byId("performanceSearch").value ||
+        byId("performanceDateExact").value ||
+        byId("performanceDateFrom").value ||
+        byId("performanceDateTo").value ||
+        byId("performanceBandFilter").value ||
+        byId("performanceStatusFilter").value
+      );
+    }
+
+    function statusClass(status) {
+      if (status === "Siap Tampil") return "status-ready";
+      if (status === "Selesai") return "status-done";
+      if (status === "Dibatalkan") return "status-cancelled";
+      return "status-preparation";
+    }
+
+    function cardHtml(item) {
+      var image = item.PosterURL
+        ? '<img src="' + escape(item.PosterURL) + '" alt="Poster ' + escape(item.NamaAcara) +
+          '" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">' +
+          '<div class="performance-poster-placeholder" hidden><span>' +
+          UI.icon("calendar", 24) + '</span><small>Poster belum tersedia</small></div>'
+        : '<div class="performance-poster-placeholder"><span>' +
+          UI.icon("calendar", 24) + '</span><small>Poster belum tersedia</small></div>';
+      return '<article class="performance-card" tabindex="0" data-performance-date="' +
+        escape(item.Tanggal) + '" aria-label="Pilih tanggal ' + escape(item.NamaAcara) + '">' +
+        '<div class="performance-poster">' + image + '</div>' +
+        '<div class="performance-card-body">' +
+          '<div class="performance-card-title-row"><h3>' + escape(item.NamaAcara) + '</h3>' +
+            '<span class="badge ' + (item.Status === "Dibatalkan" ? "badge-amber" : "badge-indigo") +
+              '">' + escape(item.Status) + '</span></div>' +
+          '<div class="performance-card-band">' + escape(bandNames[item.BandID] || "Grup tidak tersedia") + '</div>' +
+          '<div class="performance-card-meta"><span>' + escape(dateLabel(item.Tanggal, {
+            day: "numeric", month: "short", year: "numeric"
+          })) + '</span><span>' + escape(item.JamMulai + "–" + item.JamSelesai) + '</span></div>' +
+          '<div class="performance-card-location">' + escape(item.Lokasi) + '</div>' +
+          '<div class="performance-card-actions">' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-performance-action="edit" data-performance-id="' +
+              escape(item.PenampilanID) + '">' + UI.icon("edit", 14) + '<span>Edit</span></button>' +
+            '<button type="button" class="btn btn-danger btn-sm" data-performance-action="delete" data-performance-id="' +
+              escape(item.PenampilanID) + '">' + UI.icon("trash", 14) + '<span>Hapus</span></button>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }
+
+    function renderList(filtered) {
+      var list = byId("performanceList");
+      byId("performanceResultCount").textContent =
+        "Menampilkan " + filtered.length + " dari " + performances.length + " penampilan";
+      byId("btnResetPerformanceFilters").classList.toggle("hidden", !hasFilters());
+      if (!filtered.length) {
+        list.innerHTML = UI.renderEmptyState({
+          icon: "calendar",
+          title: hasFilters() ? "Penampilan tidak ditemukan" : "Belum ada jadwal penampilan",
+          description: hasFilters()
+            ? "Tidak ada penampilan yang cocok dengan pencarian atau filter."
+            : "Tambahkan jadwal penampilan untuk mengisi agenda."
+        });
+        return;
+      }
+      list.innerHTML = filtered.map(cardHtml).join("");
+    }
+
+    function renderCalendar(filtered) {
+      var year = calendarMonth.getFullYear();
+      var month = calendarMonth.getMonth();
+      byId("performanceMonthTitle").textContent = new Intl.DateTimeFormat("id-ID", {
+        month: "long", year: "numeric"
+      }).format(calendarMonth);
+      var weekdayNames = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+      var first = new Date(year, month, 1);
+      var startOffset = (first.getDay() + 6) % 7;
+      var gridStart = new Date(year, month, 1 - startOffset);
+      var html = '<div class="performance-weekdays">' + weekdayNames.map(function(day) {
+        return "<span>" + day + "</span>";
+      }).join("") + "</div><div class=\"performance-calendar-grid\">";
+      var today = localDateString(new Date());
+      for (var index = 0; index < 42; index++) {
+        var day = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
+        var key = localDateString(day);
+        var dayEvents = filtered.filter(function(item) { return item.Tanggal === key; });
+        var statusMarkers = [];
+        dayEvents.forEach(function(item) {
+          var marker = statusClass(item.Status);
+          if (statusMarkers.indexOf(marker) === -1) statusMarkers.push(marker);
+        });
+        var markers = statusMarkers.slice(0, 4).map(function(marker) {
+          return '<i class="performance-dot ' + marker + '"></i>';
+        }).join("");
+        var extra = statusMarkers.length > 4
+          ? '<span class="performance-marker-more">+' + (statusMarkers.length - 4) + '</span>'
+          : "";
+        html += '<button type="button" class="performance-calendar-day' +
+          (day.getMonth() !== month ? " is-outside" : "") +
+          (key === today ? " is-today" : "") +
+          (key === selectedDate ? " is-selected" : "") +
+          (dayEvents.length ? " has-events" : "") +
+          '" data-calendar-date="' + key + '" aria-pressed="' + (key === selectedDate ? "true" : "false") +
+          '" aria-label="' + escape(dateLabel(key)) +
+          (dayEvents.length ? ", " + dayEvents.length + " penampilan" : "") + '">' +
+          '<span class="performance-day-number">' + day.getDate() + '</span>' +
+          '<span class="performance-day-markers">' + markers + extra + '</span>' +
+          (dayEvents.length > 1 ? '<span class="performance-day-count">' + dayEvents.length + '</span>' : "") +
+        '</button>';
+      }
+      html += "</div>";
+      byId("performanceCalendar").innerHTML = html;
+      renderSelectedDay(filtered);
+    }
+
+    function renderSelectedDay(filtered) {
+      var events = filtered.filter(function(item) { return item.Tanggal === selectedDate; });
+      var container = byId("performanceSelectedDay");
+      var title = '<div class="performance-selected-head"><div><h3>' +
+        escape(dateLabel(selectedDate)) + '</h3><span class="panel-sub">' +
+        events.length + " penampilan" +
+        '</span></div></div>';
+      if (!events.length) {
+        container.innerHTML = title + '<div class="performance-day-empty">Tidak ada penampilan pada tanggal ini sesuai filter aktif.</div>';
+        return;
+      }
+      container.innerHTML = title + '<div class="performance-day-events">' + events.map(function(item) {
+        return '<div class="performance-day-event"><span class="performance-dot ' +
+          statusClass(item.Status) + '"></span><div><strong>' + escape(item.NamaAcara) +
+          '</strong><span>' + escape(item.JamMulai + "–" + item.JamSelesai) + " · " +
+          escape(bandNames[item.BandID] || "Grup tidak tersedia") + " · " + escape(item.Lokasi) +
+          '</span></div></div>';
+      }).join("") + "</div>";
+    }
+
+    function render() {
+      if (!dataLoaded) return;
+      var filtered = filteredPerformances();
+      renderList(filtered);
+      renderCalendar(filtered);
+      var kpi = byId("kpiPenampilan");
+      if (kpi) {
+        var now = new Date();
+        var currentDate = localDateString(now);
+        var currentTime = String(now.getHours()).padStart(2, "0") + ":" +
+          String(now.getMinutes()).padStart(2, "0");
+        var upcoming = performances.filter(function(item) {
+          var activeStatus = item.Status === "Persiapan" || item.Status === "Siap Tampil";
+          return activeStatus &&
+            (item.Tanggal > currentDate ||
+              (item.Tanggal === currentDate && item.JamMulai >= currentTime));
+        });
+        kpi.textContent = String(upcoming.length);
+      }
+    }
+
+    function field(label, name, value, type, required, wide) {
+      var requiredAttr = required ? " required" : "";
+      var wideClass = wide ? " performance-form-wide" : "";
+      var input;
+      if (type === "select") {
+        input = '<select class="form-control" id="performanceField' + name + '" name="' + name + '"' +
+          requiredAttr + '><option value="">Pilih status</option>' +
+          statuses.map(function(status) {
+            return '<option value="' + escape(status) + '"' +
+              (status === value ? " selected" : "") + ">" + escape(status) + "</option>";
+          }).join("") + "</select>";
+      } else if (type === "textarea") {
+        input = '<textarea class="form-control" id="performanceField' + name + '" name="' + name +
+          '" maxlength="2000"' + requiredAttr + ">" + escape(value) + "</textarea>";
+      } else {
+        input = '<input class="form-control" id="performanceField' + name + '" name="' + name +
+          '" type="' + type + '" value="' + escape(value) + '"' + requiredAttr + " />";
+      }
+      return '<div class="form-group' + wideClass + '" data-performance-field="' + name + '">' +
+        '<label class="form-label" for="performanceField' + name + '">' + escape(label) + '</label>' +
+        input + '<div class="field-error" data-performance-error="' + name + '" aria-live="polite"></div></div>';
+    }
+
+    function showForm(item) {
+      var isEdit = !!item;
+      var bandChoices = bands.filter(function(band) { return band.BandID; });
+      var bandHtml = '<div class="form-group" data-performance-field="BandID">' +
+        '<label class="form-label" for="performanceFieldBandID">Grup Band</label>' +
+        '<select class="form-control" id="performanceFieldBandID" name="BandID" required>' +
+        '<option value="">Pilih grup band</option>' + bandChoices.map(function(band) {
+          return '<option value="' + escape(band.BandID) + '"' +
+            (item && item.BandID === band.BandID ? " selected" : "") + ">" +
+            escape(band.NamaBand || "Nama grup tidak tersedia") + "</option>";
+        }).join("") + '</select><div class="field-error" data-performance-error="BandID" aria-live="polite"></div></div>';
+      var body =
+        '<form id="performanceCrudForm" novalidate><div class="performance-form-grid">' +
+          field("Nama Acara", "NamaAcara", item && item.NamaAcara, "text", true) +
+          bandHtml +
+          field("Tanggal", "Tanggal", item && item.Tanggal, "date", true) +
+          field("Jam Mulai", "JamMulai", item && item.JamMulai, "time", true) +
+          field("Jam Selesai", "JamSelesai", item && item.JamSelesai, "time", true) +
+          field("Lokasi", "Lokasi", item && item.Lokasi, "text", true) +
+          field("Penyelenggara", "Penyelenggara", item && item.Penyelenggara, "text", true) +
+          field("Status", "Status", item ? item.Status : "Persiapan", "select", true) +
+          field("Poster URL (opsional)", "PosterURL", item && item.PosterURL, "url", false, true) +
+          field("Keterangan (opsional)", "Keterangan", item && item.Keterangan, "textarea", false, true) +
+        '</div><div class="member-form-actions">' +
+          '<button type="button" class="btn btn-ghost" data-performance-cancel>Batal</button>' +
+          '<button type="submit" class="btn btn-primary" data-performance-submit>' +
+            (isEdit ? "Simpan Perubahan" : "Tambah Penampilan") + '</button>' +
+        '</div></form>';
+      UI.openModal(isEdit ? "Edit Jadwal Penampilan" : "Tambah Jadwal Penampilan", body);
+      var form = byId("performanceCrudForm");
+      var statusControl = form.elements.namedItem("Status");
+      if (!isEdit) statusControl.disabled = true;
+      form.querySelector("[data-performance-cancel]").addEventListener("click", UI.closeModal);
+      form.addEventListener("input", function(event) {
+        var control = event.target;
+        if (control && control.name) validateField(form, control.name);
+      });
+      form.addEventListener("change", function(event) {
+        var control = event.target;
+        if (control && control.name) validateField(form, control.name);
+      });
+      form.addEventListener("submit", function(event) {
+        event.preventDefault();
+        var validation = validateForm(form, isEdit);
+        if (!validation.valid) return;
+        var submit = form.querySelector("[data-performance-submit]");
+        var cancel = form.querySelector("[data-performance-cancel]");
+        submit.disabled = true;
+        cancel.disabled = true;
+        submit.textContent = "Menyimpan...";
+        UI.setModalBusy(true);
+        var runner = window.google.script.run
+          .withSuccessHandler(function(response) {
+            UI.setModalBusy(false);
+            if (!response || !response.success) {
+              submit.disabled = false;
+              cancel.disabled = false;
+              submit.textContent = isEdit ? "Simpan Perubahan" : "Tambah Penampilan";
+              if (response && response.field) setFieldError(form, response.field, response.message);
+              UI.toast(response && response.message || "Penampilan gagal disimpan.", "error");
+              return;
+            }
+            UI.closeModal();
+            UI.toast(response.message || "Penampilan berhasil disimpan.", "success");
+            load();
+          })
+          .withFailureHandler(function(error) {
+            UI.setModalBusy(false);
+            submit.disabled = false;
+            cancel.disabled = false;
+            submit.textContent = isEdit ? "Simpan Perubahan" : "Tambah Penampilan";
+            UI.toast(error && error.message || "Penampilan gagal disimpan.", "error");
+          });
+        if (isEdit) runner.updatePerformance(item.PenampilanID, validation.values);
+        else runner.createPerformance(validation.values);
+      });
+    }
+
+    function formValues(form, isEdit) {
+      var values = {};
+      new FormData(form).forEach(function(value, key) {
+        values[key] = String(value).trim();
+      });
+      if (!isEdit) values.Status = "Persiapan";
+      return values;
+    }
+
+    function formErrors(values) {
+      var errors = {};
+      ["NamaAcara", "BandID", "Tanggal", "JamMulai", "JamSelesai", "Lokasi", "Penyelenggara", "Status"]
+        .forEach(function(name) {
+          if (!values[name]) errors[name] = "Bagian ini wajib diisi.";
+        });
+      if (values.Tanggal && !/^\d{4}-\d{2}-\d{2}$/.test(values.Tanggal)) {
+        errors.Tanggal = "Tanggal harus valid.";
+      }
+      if (values.JamMulai && !/^([01]\d|2[0-3]):([0-5]\d)$/.test(values.JamMulai)) {
+        errors.JamMulai = "Jam mulai harus valid.";
+      }
+      if (values.JamSelesai && !/^([01]\d|2[0-3]):([0-5]\d)$/.test(values.JamSelesai)) {
+        errors.JamSelesai = "Jam selesai harus valid.";
+      }
+      if (values.JamMulai && values.JamSelesai && values.JamSelesai <= values.JamMulai) {
+        errors.JamSelesai = "Jam selesai harus lebih besar dari jam mulai.";
+      }
+      if (values.PosterURL &&
+          (!/^https?:\/\/[^\s/?#]+(?:\/[^\s]*)?$/i.test(values.PosterURL) ||
+           !/\.(?:jpe?g|png|gif|webp|avif|bmp|svg)(?:[?#].*)?$/i.test(values.PosterURL))) {
+        errors.PosterURL = "Masukkan URL gambar HTTP atau HTTPS yang valid.";
+      }
+      return errors;
+    }
+
+    function setFieldError(form, name, message) {
+      var wrapper = form.querySelector('[data-performance-field="' + name + '"]');
+      var control = form.elements.namedItem(name);
+      var error = wrapper && wrapper.querySelector("[data-performance-error]");
+      if (!wrapper || !control || !error) return;
+      wrapper.classList.toggle("has-error", !!message);
+      control.classList.toggle("is-invalid", !!message);
+      control.setAttribute("aria-invalid", message ? "true" : "false");
+      error.textContent = message || "";
+    }
+
+    function validateField(form, name) {
+      var values = formValues(form, form.elements.namedItem("Status").disabled === false);
+      setFieldError(form, name, formErrors(values)[name]);
+    }
+
+    function validateForm(form, isEdit) {
+      var values = formValues(form, isEdit);
+      var errors = formErrors(values);
+      Object.keys(values).forEach(function(name) {
+        setFieldError(form, name, errors[name]);
+      });
+      return { valid: Object.keys(errors).length === 0, values: values };
+    }
+
+    function removePerformance(id) {
+      UI.openModal("Menghapus Penampilan", '<div class="confirm-msg">Menghapus jadwal penampilan...</div>');
+      UI.setModalBusy(true);
+      window.google.script.run
+        .withSuccessHandler(function(response) {
+          UI.setModalBusy(false);
+          if (!response || !response.success) {
+            UI.closeModal();
+            UI.toast(response && response.message || "Penampilan gagal dihapus.", "error");
+            return;
+          }
+          UI.closeModal();
+          UI.toast(response.message || "Penampilan berhasil dihapus.", "success");
+          load();
+        })
+        .withFailureHandler(function(error) {
+          UI.setModalBusy(false);
+          UI.closeModal();
+          UI.toast(error && error.message || "Penampilan gagal dihapus.", "error");
+        })
+        .deletePerformance(id);
+    }
+
+    function selectDate(date) {
+      selectedDate = date;
+      var parts = date.split("-").map(Number);
+      calendarMonth = new Date(parts[0], parts[1] - 1, 1);
+      render();
+    }
+
+    function initialize() {
+      if (initialized) return;
+      initialized = true;
+      byId("btnAddPerformance").addEventListener("click", function() {
+        if (bands.length) showForm(null);
+        else UI.toast("Tambahkan grup band sebelum membuat penampilan.", "error");
+      });
+      byId("performanceFilters").addEventListener("input", render);
+      byId("performanceFilters").addEventListener("change", render);
+      byId("btnResetPerformanceFilters").addEventListener("click", function() {
+        byId("performanceSearch").value = "";
+        byId("performanceDateExact").value = "";
+        byId("performanceDateFrom").value = "";
+        byId("performanceDateTo").value = "";
+        byId("performanceBandFilter").value = "";
+        byId("performanceStatusFilter").value = "";
+        render();
+      });
+      byId("performanceList").addEventListener("click", function(event) {
+        var actionButton = event.target.closest("[data-performance-action]");
+        if (actionButton) {
+          event.stopPropagation();
+          var item = performances.find(function(entry) {
+            return entry.PenampilanID === actionButton.getAttribute("data-performance-id");
+          });
+          if (!item) {
+            UI.toast("Penampilan tidak ditemukan. Muat ulang data, lalu coba lagi.", "error");
+            return;
+          }
+          if (actionButton.getAttribute("data-performance-action") === "edit") {
+            showForm(item);
+          } else {
+            UI.confirm({
+              title: "Hapus Jadwal Penampilan",
+              message: "Hapus penampilan ini dari Google Sheets? Tindakan ini tidak dapat dibatalkan.",
+              confirmText: "Hapus Penampilan",
+              danger: true,
+              onConfirm: function() { removePerformance(item.PenampilanID); }
+            });
+          }
+          return;
+        }
+        var card = event.target.closest("[data-performance-date]");
+        if (card) selectDate(card.getAttribute("data-performance-date"));
+      });
+      byId("performanceList").addEventListener("keydown", function(event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        var card = event.target.closest("[data-performance-date]");
+        if (card && event.target === card) {
+          event.preventDefault();
+          selectDate(card.getAttribute("data-performance-date"));
+        }
+      });
+      byId("performanceCalendar").addEventListener("click", function(event) {
+        var day = event.target.closest("[data-calendar-date]");
+        if (day) selectDate(day.getAttribute("data-calendar-date"));
+      });
+      byId("performancePrevMonth").addEventListener("click", function() {
+        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1);
+        render();
+      });
+      byId("performanceNextMonth").addEventListener("click", function() {
+        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1);
+        render();
+      });
+      byId("performanceToday").addEventListener("click", function() {
+        var now = new Date();
+        calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        selectedDate = localDateString(now);
+        render();
+      });
+      load();
+    }
+
+    window.JadwalPenampilanModule = {
+      initialize: initialize,
+      load: load,
+      onShow: function() {
+        if (initialized && !loading) load();
+      }
+    };
+  })();
+</script>
