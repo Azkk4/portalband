@@ -4,12 +4,12 @@
  */
 
 function doGet() {
-  var template = HtmlService.createTemplateFromFile('Index');
+  var template = HtmlService.createTemplateFromFile("Index");
   return template
     .evaluate()
-    .setTitle('Band Management Portal')
+    .setTitle("Portal Seven Band")
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag("viewport", "width=device-width, initial-scale=1");
 }
 
 function include(filename) {
