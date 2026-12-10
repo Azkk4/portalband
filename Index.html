@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <base target="_top" />
-    <title>Band Management Portal</title>
+    <title>Portal Seven Band</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       (function () {
@@ -27,9 +27,7 @@
     <div id="appPreloader">
       <div class="pre-card">
         <div class="pre-spinner"></div>
-        <div style="font-weight: 800; font-size: 15px">
-          Band Management Portal
-        </div>
+        <div style="font-weight: 800; font-size: 15px">Portal Seven Band</div>
         <div style="font-size: 12px; color: var(--muted); margin-top: 4px">
           Memuat antarmuka workspace...
         </div>
@@ -375,14 +373,20 @@
                 title="Mode gelap / terang"
               ></button>
 
-              <div class="tb-brand-logos" aria-label="Logo Seven Band dan SMKN 7 Baleendah">
+              <div
+                class="tb-brand-logos"
+                aria-label="Logo Seven Band dan SMKN 7 Baleendah"
+              >
                 <div class="tb-brand-logo">
                   <img
                     id="headerLogoSevenBand"
                     alt="Logo Seven Band"
                     crossorigin="anonymous"
                     hidden
-                    onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+                    onerror="
+                      this.hidden = true;
+                      this.nextElementSibling.hidden = false;
+                    "
                   />
                   <span class="tb-brand-logo-fallback">Seven Band</span>
                 </div>
@@ -393,29 +397,39 @@
                     alt="Logo SMKN 7 Baleendah"
                     crossorigin="anonymous"
                     hidden
-                    onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+                    onerror="
+                      this.hidden = true;
+                      this.nextElementSibling.hidden = false;
+                    "
                   />
                   <span class="tb-brand-logo-fallback">SMKN 7 Baleendah</span>
                 </div>
               </div>
               <script>
-                (function() {
+                (function () {
                   // Set these to the Drive file IDs; the images must be accessible by link.
                   var driveFileIds = {
                     sevenBand: "13TkYDP3ROEFym2g6oH8b4aCRKz4Wo6y_",
-                    smkn7Baleendah: "1i1mf7ngpodMK8-8PMDnmr0kZRJg-llKx"
+                    smkn7Baleendah: "1i1mf7ngpodMK8-8PMDnmr0kZRJg-llKx",
                   };
                   [
-                    { id: "headerLogoSevenBand", fileId: driveFileIds.sevenBand },
-                    { id: "headerLogoSmkn7", fileId: driveFileIds.smkn7Baleendah }
-                  ].forEach(function(logo) {
+                    {
+                      id: "headerLogoSevenBand",
+                      fileId: driveFileIds.sevenBand,
+                    },
+                    {
+                      id: "headerLogoSmkn7",
+                      fileId: driveFileIds.smkn7Baleendah,
+                    },
+                  ].forEach(function (logo) {
                     if (!logo.fileId) return;
                     var image = document.getElementById(logo.id);
-                    image.onload = function() {
+                    image.onload = function () {
                       image.hidden = false;
                       image.nextElementSibling.hidden = true;
                     };
-                    image.src = "https://lh3.googleusercontent.com/d/" +
+                    image.src =
+                      "https://lh3.googleusercontent.com/d/" +
                       encodeURIComponent(logo.fileId);
                   });
                 })();
@@ -442,7 +456,7 @@
                 </div>
                 <div class="live-strip" style="margin-top: 6px">
                   <span class="live-dot"></span>
-                  <span>Band Management Portal</span>
+                  <span>Portal Seven Band</span>
                 </div>
               </div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap">
@@ -728,8 +742,23 @@
                 <span class="live-dot"></span>
                 <span id="memberSummaryStrip">Memuat ringkasan anggota...</span>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="btnAddMember">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                id="btnAddMember"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                >
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
                 <span>Tambah Anggota</span>
               </button>
             </div>
@@ -740,7 +769,19 @@
                   <label class="form-label" for="memberSearch">Pencarian</label>
                   <div class="member-search-wrap">
                     <span class="member-search-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="15"
+                        height="15"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                      </svg>
                     </span>
                     <input
                       class="form-control member-search-input"
@@ -753,25 +794,33 @@
                 </div>
                 <div class="member-filters">
                   <div class="form-group">
-                    <label class="form-label" for="memberClassFilter">Kelas</label>
+                    <label class="form-label" for="memberClassFilter"
+                      >Kelas</label
+                    >
                     <select class="form-control" id="memberClassFilter">
                       <option value="">Semua kelas</option>
                     </select>
                   </div>
                   <div class="form-group">
-                    <label class="form-label" for="memberInstrumentFilter">Instrumen</label>
+                    <label class="form-label" for="memberInstrumentFilter"
+                      >Instrumen</label
+                    >
                     <select class="form-control" id="memberInstrumentFilter">
                       <option value="">Semua instrumen</option>
                     </select>
                   </div>
                   <div class="form-group">
-                    <label class="form-label" for="memberBandFilter">Grup Band</label>
+                    <label class="form-label" for="memberBandFilter"
+                      >Grup Band</label
+                    >
                     <select class="form-control" id="memberBandFilter">
                       <option value="">Semua grup</option>
                     </select>
                   </div>
                   <div class="form-group">
-                    <label class="form-label" for="memberStatusFilter">Status</label>
+                    <label class="form-label" for="memberStatusFilter"
+                      >Status</label
+                    >
                     <select class="form-control" id="memberStatusFilter">
                       <option value="">Semua status</option>
                     </select>
@@ -779,9 +828,30 @@
                 </div>
               </div>
               <div class="member-toolbar-foot">
-                <span class="badge badge-indigo" id="memberResultCount" aria-live="polite">0 anggota</span>
-                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnResetMemberFilters">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                <span
+                  class="badge badge-indigo"
+                  id="memberResultCount"
+                  aria-live="polite"
+                  >0 anggota</span
+                >
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm hidden"
+                  id="btnResetMemberFilters"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="1 4 1 10 7 10" />
+                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                  </svg>
                   <span>Reset Filter</span>
                 </button>
               </div>
@@ -791,7 +861,9 @@
               <div class="panel-head">
                 <div>
                   <h2 class="panel-title">Daftar Anggota Band</h2>
-                  <div class="panel-sub">Data anggota aktif &amp; nonaktif ekstrakurikuler band</div>
+                  <div class="panel-sub">
+                    Data anggota aktif &amp; nonaktif ekstrakurikuler band
+                  </div>
                 </div>
               </div>
               <div class="table-wrap">
@@ -803,7 +875,7 @@
                       <th>Instrumen</th>
                       <th>Grup Band</th>
                       <th>Status</th>
-                      <th style="text-align:right;">Aksi</th>
+                      <th style="text-align: right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody id="membersTableBody"></tbody>
@@ -828,7 +900,15 @@
                 class="btn btn-primary btn-sm"
                 id="btnAddBand"
               >
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="round"
+                >
                   <line x1="12" y1="5" x2="12" y2="19" />
                   <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
@@ -842,7 +922,16 @@
                   <label class="form-label" for="bandSearch">Pencarian</label>
                   <div class="member-search-wrap">
                     <span class="member-search-icon" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <svg
+                        viewBox="0 0 24 24"
+                        width="15"
+                        height="15"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <circle cx="11" cy="11" r="8" />
                         <line x1="21" y1="21" x2="16.65" y2="16.65" />
                       </svg>
@@ -858,13 +947,17 @@
                 </div>
                 <div class="member-filters band-filters">
                   <div class="form-group">
-                    <label class="form-label" for="bandStatusFilter">Status</label>
+                    <label class="form-label" for="bandStatusFilter"
+                      >Status</label
+                    >
                     <select class="form-control" id="bandStatusFilter">
                       <option value="">Semua status</option>
                     </select>
                   </div>
                   <div class="form-group">
-                    <label class="form-label" for="bandMemberCountFilter">Jumlah Anggota</label>
+                    <label class="form-label" for="bandMemberCountFilter"
+                      >Jumlah Anggota</label
+                    >
                     <select class="form-control" id="bandMemberCountFilter">
                       <option value="">Semua jumlah</option>
                       <option value="has-members">Ada anggota</option>
@@ -874,9 +967,27 @@
                 </div>
               </div>
               <div class="member-toolbar-foot">
-                <span class="badge badge-indigo" id="bandResultCount" aria-live="polite">0 grup band</span>
-                <button type="button" class="btn btn-ghost btn-sm hidden" id="btnResetBandFilters">
-                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <span
+                  class="badge badge-indigo"
+                  id="bandResultCount"
+                  aria-live="polite"
+                  >0 grup band</span
+                >
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm hidden"
+                  id="btnResetBandFilters"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
                     <polyline points="1 4 1 10 7 10" />
                     <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
                   </svg>
@@ -889,7 +1000,9 @@
               <div class="panel-head">
                 <div>
                   <h2 class="panel-title">Daftar Grup Band</h2>
-                  <div class="panel-sub">Grup band dan jumlah anggota yang terhubung</div>
+                  <div class="panel-sub">
+                    Grup band dan jumlah anggota yang terhubung
+                  </div>
                 </div>
               </div>
               <div class="table-wrap">
@@ -901,7 +1014,7 @@
                       <th>Deskripsi</th>
                       <th>Jumlah Anggota</th>
                       <th>Status</th>
-                      <th style="text-align:right;">Aksi</th>
+                      <th style="text-align: right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody id="bandsTableBody"></tbody>
@@ -1026,9 +1139,7 @@
     <!-- Toast Container -->
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <?!= include('Components'); ?>
-    <?!= include('JadwalLatihanScripts'); ?>
-    <?!= include('JadwalPenampilanScripts'); ?>
-    <?!= include('Scripts'); ?>
+    <?!= include('Components'); ?> <?!= include('JadwalLatihanScripts'); ?> <?!=
+    include('JadwalPenampilanScripts'); ?> <?!= include('Scripts'); ?>
   </body>
 </html>
