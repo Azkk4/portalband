@@ -466,6 +466,50 @@
     gap: 8px;
     flex-shrink: 0;
   }
+  .tb-brand-logos {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 154px;
+    height: 48px;
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  }
+  .tb-brand-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 36px;
+    min-width: 0;
+  }
+  .tb-brand-logo img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .tb-brand-logo img[hidden],
+  .tb-brand-logo-fallback[hidden] {
+    display: none;
+  }
+  .tb-brand-logo-fallback {
+    color: var(--ink);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+  }
+  .tb-brand-divider {
+    width: 1px;
+    height: 28px;
+    flex: 0 0 1px;
+    background: var(--line);
+  }
   .tb-clock {
     display: flex;
     align-items: center;
@@ -1611,6 +1655,16 @@
     .sb-item {
       min-height: 44px;
     }
+    .tb-brand-logos {
+      min-width: 132px;
+      height: 44px;
+      gap: 7px;
+      padding: 4px 7px;
+    }
+    .tb-brand-logo {
+      width: 50px;
+      height: 34px;
+    }
     .dash-grid-4,
     .dash-grid-3 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1670,6 +1724,9 @@
     }
     .tb-right {
       gap: 6px;
+    }
+    .tb-brand-logos {
+      display: none;
     }
     .tb-title h1 {
       overflow: hidden;

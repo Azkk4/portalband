@@ -374,6 +374,50 @@
                 aria-label="Ganti Tema"
                 title="Mode gelap / terang"
               ></button>
+
+              <div class="tb-brand-logos" aria-label="Logo Seven Band dan SMKN 7 Baleendah">
+                <div class="tb-brand-logo">
+                  <img
+                    id="headerLogoSevenBand"
+                    alt="Logo Seven Band"
+                    hidden
+                    onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+                  />
+                  <span class="tb-brand-logo-fallback">Seven Band</span>
+                </div>
+                <span class="tb-brand-divider" aria-hidden="true"></span>
+                <div class="tb-brand-logo">
+                  <img
+                    id="headerLogoSmkn7"
+                    alt="Logo SMKN 7 Baleendah"
+                    hidden
+                    onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+                  />
+                  <span class="tb-brand-logo-fallback">SMKN 7 Baleendah</span>
+                </div>
+              </div>
+              <script>
+                (function() {
+                  // Set these to the Drive file IDs; the images must be accessible by link.
+                  var driveFileIds = {
+                    sevenBand: "13TkYDP3ROEFym2g6oH8b4aCRKz4Wo6y_",
+                    smkn7Baleendah: "1i1mf7ngpodMK8-8PMDnmr0kZRJg-llKx"
+                  };
+                  [
+                    { id: "headerLogoSevenBand", fileId: driveFileIds.sevenBand },
+                    { id: "headerLogoSmkn7", fileId: driveFileIds.smkn7Baleendah }
+                  ].forEach(function(logo) {
+                    if (!logo.fileId) return;
+                    var image = document.getElementById(logo.id);
+                    image.onload = function() {
+                      image.hidden = false;
+                      image.nextElementSibling.hidden = true;
+                    };
+                    image.src = "https://drive.google.com/thumbnail?id=" +
+                      encodeURIComponent(logo.fileId) + "&sz=w512";
+                  });
+                })();
+              </script>
             </div>
           </div>
         </header>
