@@ -1,7 +1,6 @@
 function setupJadwalLatihanSheet() {
   return mutationResponse_(() => {
     const spreadsheet = getDatabase_();
-    const headers = getScheduleExpectedHeaders_();
     let sheet = spreadsheet.getSheetByName(CONFIG.SHEETS.SCHEDULES);
     let created = false;
 
@@ -10,18 +9,18 @@ function setupJadwalLatihanSheet() {
       created = true;
     }
 
-    if (created || (sheet.getLastRow() === 0 && sheet.getLastColumn() === 0)) {
+    const headers = getScheduleExpectedHeaders_();
+    if (created) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    } else if (sheet.getLastRow() === 0 && sheet.getLastColumn() === 0) {
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     } else {
-      const currentHeaders = sheet
-        .getRange(1, 1, 1, sheet.getLastColumn())
-        .getDisplayValues()[0]
-        .map((header) => String(header || "").trim());
-      if (currentHeaders.join("\u0000") !== headers.join("\u0000")) {
-        throw new Error(
-          "Header sheet JadwalLatihan tidak sesuai. Tidak ada perubahan yang dilakukan."
-        );
-      }
+      const headerMap = getHeaderMap_(sheet);
+      const obsoleteColumns = ["Materi", "Keterangan"]
+        .map((name) => headerMap[name.toLowerCase()])
+        .filter((column) => column !== undefined)
+        .sort((a, b) => b - a);
+      obsoleteColumns.forEach((column) => sheet.deleteColumns(column + 1, 1));
     }
 
     const columns = getScheduleFieldColumns_(sheet);
@@ -69,8 +68,6 @@ function getSchedules() {
       JamMulai: String(row[columns.JamMulai] || "").trim(),
       JamSelesai: String(row[columns.JamSelesai] || "").trim(),
       Lokasi: String(row[columns.Lokasi] || "").trim(),
-      Materi: String(row[columns.Materi] || "").trim(),
-      Keterangan: String(row[columns.Keterangan] || "").trim(),
       Status: String(row[columns.Status] || "").trim()
     }));
 }
@@ -128,7 +125,7 @@ function createSchedule(data) {
   return mutationResponse_(() => {
     const sheet = getScheduleSheet_();
     const columns = getScheduleFieldColumns_(sheet);
-    const record = validateScheduleData_(data);
+    const record = validateScheduleData_(data, true);
     assertNoScheduleConflict_(sheet, columns, record, "");
     record.JadwalID = makeUniqueId_("JDL", sheet, columns.JadwalID);
     record.CreatedAt = new Date();
@@ -150,7 +147,7 @@ function updateSchedule(id, data) {
     const sheet = getScheduleSheet_();
     const columns = getScheduleFieldColumns_(sheet);
     const rowNumber = findUniqueRowById_(sheet, normalizedId, columns.JadwalID);
-    const record = validateScheduleData_(data);
+    const record = validateScheduleData_(data, false);
     assertNoScheduleConflict_(sheet, columns, record, normalizedId);
     record.UpdatedAt = new Date();
     writeScheduleRecord_(sheet, rowNumber, columns, record, false);
@@ -162,14 +159,19 @@ function updateSchedule(id, data) {
   });
 }
 
-function deleteSchedule(id) {
+function cancelSchedule(id) {
   return mutationResponse_(() => {
     const normalizedId = String(id === undefined || id === null ? "" : id).trim();
     if (!normalizedId) throw new Error("JadwalID wajib diisi.");
     const sheet = getScheduleSheet_();
     const columns = getScheduleFieldColumns_(sheet);
     const rowNumber = findUniqueRowById_(sheet, normalizedId, columns.JadwalID);
-    sheet.deleteRow(rowNumber);
-    return { success: true, message: "Jadwal latihan berhasil dihapus." };
+    const currentStatus = String(sheet.getRange(rowNumber, columns.Status + 1).getDisplayValue() || "").trim();
+    if (currentStatus === "Dibatalkan") {
+      return { success: false, message: "Jadwal latihan sudah dibatalkan." };
+    }
+    sheet.getRange(rowNumber, columns.Status + 1).setValue("Dibatalkan");
+    sheet.getRange(rowNumber, columns.UpdatedAt + 1).setValue(new Date());
+    return { success: true, message: "Jadwal latihan berhasil dibatalkan." };
   });
 }

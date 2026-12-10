@@ -1,6 +1,6 @@
 /**
  * Code.gs
- * Entry point Web App Google Apps Script untuk Band Management Portal (Tahap 2: UI Foundation).
+ * Entry point Web App Google Apps Script untuk Band Management Portal.
  */
 
 function doGet() {

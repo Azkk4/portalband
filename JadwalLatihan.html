@@ -22,15 +22,12 @@
   <div class="schedule-toolbar">
     <div class="form-group">
       <label class="form-label" for="scheduleSearch">Pencarian</label>
-      <input class="form-control" id="scheduleSearch" type="search" placeholder="Cari band, lokasi, atau materi..." />
+      <input class="form-control" id="scheduleSearch" type="search" placeholder="Cari band, lokasi, atau status..." />
     </div>
     <div class="form-group">
       <label class="form-label" for="scheduleDateFilter">Tanggal</label>
-      <input class="form-control" id="scheduleDateFilter" type="date" />
-    </div>
-    <div class="form-group">
-      <label class="form-label" for="scheduleMonthFilter">Bulan</label>
-      <input class="form-control" id="scheduleMonthFilter" type="month" />
+      <input class="form-control" id="scheduleDateFilter" type="text" inputmode="numeric"
+        placeholder="YYYY, YYYY-MM, atau YYYY-MM-DD" />
     </div>
     <div class="form-group">
       <label class="form-label" for="scheduleBandFilter">Grup Band</label>
@@ -63,13 +60,12 @@
           <th>Waktu</th>
           <th>Grup Band</th>
           <th>Lokasi</th>
-          <th>Materi</th>
           <th>Status</th>
           <th style="text-align:right;">Aksi</th>
         </tr>
       </thead>
       <tbody id="schedulesTableBody">
-        <tr><td colspan="7">Memuat jadwal latihan...</td></tr>
+        <tr><td colspan="6">Memuat jadwal latihan...</td></tr>
       </tbody>
     </table>
   </div>

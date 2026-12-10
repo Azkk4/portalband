@@ -1,7 +1,7 @@
 <script>
   /**
    * Scripts.html
-   * Navigasi, Sidebar, Tema, Live Clock, dan State Dasar (Tahap 2: UI Foundation).
+   * Navigasi, Sidebar, Tema, Live Clock, dan State Dasar.
    */
   (function() {
     "use strict";
@@ -127,24 +127,19 @@
 
       var greetEl = document.getElementById("dashGreeting");
       if (greetEl) {
-        var hour = Number(new Intl.DateTimeFormat("en-US", {
-          timeZone: "Asia/Jakarta",
-          hour: "2-digit",
-          hour12: false
-        }).format(now));
-        var sapaan = "Selamat datang";
-        if (hour >= 4 && hour < 11) sapaan = "Selamat pagi";
-        else if (hour >= 11 && hour < 15) sapaan = "Selamat siang";
-        else if (hour >= 15 && hour < 19) sapaan = "Selamat sore";
-        else sapaan = "Selamat malam";
-        greetEl.textContent = sapaan + ", Anggota & Pengurus Band!";
+        var hour = now.getHours();
+        var sapaan = "Selamat Malam";
+        if (hour >= 5 && hour < 11) sapaan = "Selamat Pagi";
+        else if (hour >= 11 && hour < 15) sapaan = "Selamat Siang";
+        else if (hour >= 15 && hour < 19) sapaan = "Selamat Sore";
+        greetEl.textContent = sapaan + ", Seven Band!";
       }
     }
 
     window.refreshUiFoundation = function() {
       updateClockAndGreeting();
       if (typeof UI !== "undefined") {
-        UI.toast("Tampilan UI Foundation diperbarui.", "info");
+        UI.toast("Tampilan diperbarui.", "info");
       }
     };
 

@@ -44,7 +44,7 @@
       var upcoming = byId("scheduleUpcomingList");
       var count = byId("scheduleResultCount");
       var add = byId("btnAddSchedule");
-      if (body) body.innerHTML = '<tr><td colspan="7">' + UI.renderSkeleton(3) + "</td></tr>";
+      if (body) body.innerHTML = '<tr><td colspan="6">' + UI.renderSkeleton(3) + "</td></tr>";
       if (upcoming) upcoming.innerHTML = '<div class="schedule-loading">Memuat jadwal latihan...</div>';
       if (count) count.textContent = "Memuat data...";
       if (add) add.disabled = true;
@@ -62,7 +62,7 @@
       var count = byId("scheduleResultCount");
       var upcomingCount = byId("scheduleUpcomingCount");
       if (body) {
-        body.innerHTML = '<tr><td colspan="7">' + UI.renderErrorState({
+        body.innerHTML = '<tr><td colspan="6">' + UI.renderErrorState({
           title: "Jadwal latihan gagal dimuat",
           description: message,
           retryFn: "window.JadwalLatihanModule.load()"
@@ -154,8 +154,7 @@
 
     function filteredSchedules() {
       var search = (byId("scheduleSearch").value || "").trim().toLowerCase();
-      var date = byId("scheduleDateFilter").value;
-      var month = byId("scheduleMonthFilter").value;
+      var date = (byId("scheduleDateFilter").value || "").trim();
       var bandId = byId("scheduleBandFilter").value;
       var period = byId("schedulePeriodFilter").value;
       var now = nowInPortalTimeZone();
@@ -164,16 +163,13 @@
         var text = [
           bandName,
           schedule.Lokasi,
-          schedule.Materi,
-          schedule.Keterangan,
           schedule.Status
         ].join(" ").toLowerCase();
         var upcoming = isUpcoming(schedule, now);
         var history = schedule.Tanggal + " " + schedule.JamMulai < now ||
           schedule.Status === "Selesai" || schedule.Status === "Dibatalkan";
         return (!search || text.indexOf(search) !== -1) &&
-          (!date || schedule.Tanggal === date) &&
-          (!month || schedule.Tanggal.slice(0, 7) === month) &&
+        (!date || schedule.Tanggal.indexOf(date) === 0) &&
           (!bandId || schedule.BandID === bandId) &&
           (period === "all" || (period === "upcoming" && upcoming) ||
             (period === "history" && history));
@@ -194,14 +190,13 @@
       var hasFilters = !!(
         byId("scheduleSearch").value ||
         byId("scheduleDateFilter").value ||
-        byId("scheduleMonthFilter").value ||
         byId("scheduleBandFilter").value ||
         byId("schedulePeriodFilter").value !== "all"
       );
       if (count) count.textContent = "Menampilkan " + filtered.length + " dari " + schedules.length + " jadwal";
       if (reset) reset.classList.toggle("hidden", !hasFilters);
       if (!filtered.length) {
-        body.innerHTML = '<tr><td colspan="7">' + UI.renderEmptyState({
+        body.innerHTML = '<tr><td colspan="6">' + UI.renderEmptyState({
           icon: "calendar",
           title: hasFilters ? "Jadwal tidak ditemukan" : "Belum ada jadwal latihan",
           description: hasFilters
@@ -216,17 +211,17 @@
           '<td class="font-mono">' + UI.escapeHtml(schedule.JamMulai + "–" + schedule.JamSelesai) + '</td>' +
           '<td>' + UI.escapeHtml(bandNames[schedule.BandID] || "Grup tidak tersedia") + '</td>' +
           '<td>' + UI.escapeHtml(schedule.Lokasi) + '</td>' +
-          '<td>' + UI.escapeHtml(schedule.Materi || "—") + '</td>' +
           '<td>' + UI.badge(schedule.Status || "Tanpa status", statusVariant(schedule.Status)) + '</td>' +
           '<td><div class="member-actions">' +
             '<button type="button" class="btn btn-ghost btn-sm" data-schedule-action="edit" data-schedule-id="' +
               UI.escapeHtml(schedule.JadwalID) + '" title="Edit jadwal">' +
               UI.icon("edit", 14) + '<span class="btn-label">Edit</span>' +
             '</button>' +
-            '<button type="button" class="btn btn-danger btn-sm" data-schedule-action="delete" data-schedule-id="' +
-              UI.escapeHtml(schedule.JadwalID) + '" title="Hapus jadwal">' +
-              UI.icon("trash", 14) + '<span class="btn-label">Hapus</span>' +
-            '</button>' +
+            (schedule.Status === "Dibatalkan" ? "" :
+              '<button type="button" class="btn btn-danger btn-sm" data-schedule-action="cancel" data-schedule-id="' +
+              UI.escapeHtml(schedule.JadwalID) + '" title="Batalkan jadwal">' +
+              UI.icon("trash", 14) + '<span class="btn-label">Batalkan</span>' +
+            '</button>') +
           '</div></td>' +
         '</tr>';
       }).join("");
@@ -334,7 +329,22 @@
       new FormData(form).forEach(function(value, key) {
         values[key] = String(value).trim();
       });
+      if (values.LokasiChoice === "Kandang") {
+        values.Lokasi = "Kandang";
+      } else if (values.LokasiChoice === "Lainnya") {
+        values.Lokasi = toTitleCase(values.LokasiLain);
+      }
+      if (form.elements.namedItem("Status") && form.elements.namedItem("Status").disabled) {
+        values.Status = "Terjadwal";
+      }
       return values;
+    }
+
+    function toTitleCase(value) {
+      return String(value || "").trim().toLowerCase()
+        .replace(/\S+/g, function(word) {
+          return word.charAt(0).toUpperCase() + word.slice(1);
+        });
     }
 
     function formErrors(values) {
@@ -346,10 +356,10 @@
       if (values.JamMulai && values.JamSelesai && values.JamSelesai <= values.JamMulai) {
         errors.JamSelesai = "Jam selesai harus lebih besar dari jam mulai.";
       }
+      if (values.LokasiChoice === "Lainnya" && !values.LokasiLain) {
+        errors.LokasiLain = "Nama lokasi wajib diisi.";
+      }
       if (!values.Lokasi) errors.Lokasi = "Lokasi wajib diisi.";
-      ["Materi", "Keterangan"].forEach(function(name) {
-        if (values[name].length > 1000) errors[name] = name + " maksimal 1000 karakter.";
-      });
       if (statuses.indexOf(values.Status) === -1) errors.Status = "Status harus dipilih dari opsi yang tersedia.";
       return errors;
     }
@@ -381,7 +391,6 @@
 
     function showForm(schedule) {
       var isEdit = !!schedule;
-      var textLimit = 1000;
       var bandOptions = bands.filter(function(band) {
         return band.BandID;
       }).map(function(band) {
@@ -390,20 +399,24 @@
       var statusOptions = statuses.map(function(status) {
         return { value: status, label: status };
       });
+      var savedLocation = schedule && schedule.Lokasi;
+      var locationChoice = schedule
+        ? (savedLocation === "Kandang" ? "Kandang" : "Lainnya")
+        : "";
+      var locationOther = savedLocation && savedLocation !== "Kandang" ? savedLocation : "";
+      var locationOptions = [
+        { value: "Kandang", label: "Kandang" },
+        { value: "Lainnya", label: "Lainnya" }
+      ];
       var body =
         '<form id="scheduleCrudForm" novalidate><div class="schedule-form-grid">' +
           selectField("Grup Band", "BandID", bandOptions, schedule && schedule.BandID, "Pilih grup band") +
           field("Tanggal", "Tanggal", schedule && schedule.Tanggal, { type: "date" }) +
           field("Jam Mulai", "JamMulai", schedule && schedule.JamMulai, { type: "time", step: "60" }) +
           field("Jam Selesai", "JamSelesai", schedule && schedule.JamSelesai, { type: "time", step: "60" }) +
-          field("Lokasi", "Lokasi", schedule && schedule.Lokasi, { type: "text" }) +
+          selectField("Lokasi", "LokasiChoice", locationOptions, locationChoice, "Pilih lokasi") +
+          field("Nama Lokasi atau Studio", "LokasiLain", locationOther, { type: "text", maxlength: "200", required: true }) +
           selectField("Status", "Status", statusOptions, schedule ? schedule.Status : "Terjadwal", "Pilih status") +
-          field("Materi", "Materi", schedule && schedule.Materi, {
-            tag: "textarea", maxlength: textLimit, required: false, wide: true
-          }) +
-          field("Keterangan", "Keterangan", schedule && schedule.Keterangan, {
-            tag: "textarea", maxlength: textLimit, required: false, wide: true
-          }) +
         '</div><div class="member-form-actions">' +
           '<button type="button" class="btn btn-ghost" data-schedule-cancel>Batal</button>' +
           '<button type="submit" class="btn btn-primary" data-schedule-submit>' +
@@ -412,6 +425,19 @@
         '</div></form>';
       UI.openModal(isEdit ? "Edit Jadwal Latihan" : "Tambah Jadwal Latihan", body);
       var form = byId("scheduleCrudForm");
+      var statusControl = form.elements.namedItem("Status");
+      if (!isEdit) statusControl.disabled = true;
+      var locationChoice = form.elements.namedItem("LokasiChoice");
+      var locationOtherWrapper = form.querySelector('[data-schedule-field="LokasiLain"]');
+      function toggleLocationOther() {
+        var show = locationChoice.value === "Lainnya";
+        locationOtherWrapper.classList.toggle("hidden", !show);
+        var control = form.elements.namedItem("LokasiLain");
+        control.required = show;
+        if (!show) control.value = "";
+      }
+      toggleLocationOther();
+      locationChoice.addEventListener("change", toggleLocationOther);
       form.addEventListener("input", function(event) {
         var name = event.target && event.target.name;
         if (name) validateField(form, name);
@@ -468,26 +494,26 @@
       form.querySelector("[data-schedule-cancel]").addEventListener("click", UI.closeModal);
     }
 
-    function deleteSchedule(id) {
-      UI.openModal("Menghapus Jadwal", '<div class="confirm-msg">Menghapus jadwal latihan...</div>');
+    function cancelSchedule(id) {
+      UI.openModal("Membatalkan Jadwal", '<div class="confirm-msg">Membatalkan jadwal latihan...</div>');
       UI.setModalBusy(true);
       window.google.script.run
         .withSuccessHandler(function(response) {
           UI.setModalBusy(false);
           UI.closeModal();
           if (!response || !response.success) {
-            UI.toast(response && response.message || "Jadwal latihan gagal dihapus.", "error");
+            UI.toast(response && response.message || "Jadwal latihan gagal dibatalkan.", "error");
             return;
           }
-          UI.toast(response.message || "Jadwal latihan berhasil dihapus.", "success");
+          UI.toast(response.message || "Jadwal latihan berhasil dibatalkan.", "success");
           load();
         })
         .withFailureHandler(function(error) {
           UI.setModalBusy(false);
           UI.closeModal();
-          UI.toast(error && error.message || "Jadwal latihan gagal dihapus.", "error");
+          UI.toast(error && error.message || "Jadwal latihan gagal dibatalkan.", "error");
         })
-        .deleteSchedule(id);
+        .cancelSchedule(id);
     }
 
     function initialize() {
@@ -514,23 +540,25 @@
           showForm(schedule);
           return;
         }
+        if (schedule.Status === "Dibatalkan") {
+          UI.toast("Jadwal sudah dibatalkan.", "info");
+          return;
+        }
         UI.confirm({
-          title: "Hapus Jadwal Latihan",
-          message: "Hapus jadwal ini dari Google Sheets? Tindakan ini tidak dapat dibatalkan.",
-          confirmText: "Hapus Jadwal",
+          title: "Batalkan Jadwal Latihan",
+          message: "Status jadwal akan diubah menjadi Dibatalkan. Data jadwal tidak akan dihapus.",
+          confirmText: "Batalkan Jadwal",
           danger: true,
-          onConfirm: function() { deleteSchedule(id); }
+          onConfirm: function() { cancelSchedule(id); }
         });
       });
-      ["scheduleSearch", "scheduleDateFilter", "scheduleMonthFilter",
-        "scheduleBandFilter", "schedulePeriodFilter"].forEach(function(id) {
+      ["scheduleSearch", "scheduleDateFilter", "scheduleBandFilter", "schedulePeriodFilter"].forEach(function(id) {
         var control = byId(id);
         control.addEventListener(id === "scheduleSearch" ? "input" : "change", renderTable);
       });
       byId("btnResetScheduleFilters").addEventListener("click", function() {
         byId("scheduleSearch").value = "";
         byId("scheduleDateFilter").value = "";
-        byId("scheduleMonthFilter").value = "";
         byId("scheduleBandFilter").value = "";
         byId("schedulePeriodFilter").value = "all";
         renderTable();

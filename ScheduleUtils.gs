@@ -6,8 +6,6 @@ function getScheduleExpectedHeaders_() {
     "JamMulai",
     "JamSelesai",
     "Lokasi",
-    "Materi",
-    "Keterangan",
     "Status",
     "CreatedAt",
     "UpdatedAt"
@@ -85,11 +83,20 @@ function validateScheduleStatus_(status) {
   }
 }
 
-function validateScheduleData_(data) {
+function toTitleCase_(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\S+/g, (word) => word.charAt(0).toUpperCase() + word.slice(1));
+}
+
+function validateScheduleData_(data, isNew) {
   const record = validateRecord_(
     data,
-    ["BandID", "Tanggal", "JamMulai", "JamSelesai", "Lokasi", "Materi", "Keterangan", "Status"],
-    ["BandID", "Tanggal", "JamMulai", "JamSelesai", "Lokasi", "Status"]
+    ["BandID", "Tanggal", "JamMulai", "JamSelesai", "Lokasi", "Status"],
+    isNew
+      ? ["BandID", "Tanggal", "JamMulai", "JamSelesai", "Lokasi"]
+      : ["BandID", "Tanggal", "JamMulai", "JamSelesai", "Lokasi", "Status"]
   );
 
   if (!isValidScheduleDate_(record.Tanggal)) {
@@ -108,15 +115,15 @@ function validateScheduleData_(data) {
     throw fieldValidationError_("JamSelesai", "Jam selesai harus lebih besar dari jam mulai.");
   }
 
-  const maxTextLength = Number(CONFIG.MAX_SCHEDULE_TEXT_LENGTH) || 1000;
-  ["Materi", "Keterangan"].forEach((field) => {
-    if (record[field].length > maxTextLength) {
-      throw fieldValidationError_(field, field + " maksimal " + maxTextLength + " karakter.");
-    }
-  });
-
+  record.Lokasi = record.Lokasi === "Kandang"
+    ? "Kandang"
+    : toTitleCase_(record.Lokasi);
+  if (!record.Lokasi) {
+    throw fieldValidationError_("Lokasi", "Lokasi wajib diisi.");
+  }
   validateScheduleBand_(record.BandID);
-  validateScheduleStatus_(record.Status);
+  if (isNew) record.Status = "Terjadwal";
+  else validateScheduleStatus_(record.Status);
   return record;
 }
 
