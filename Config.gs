@@ -1,5 +1,6 @@
 const CONFIG = {
   SPREADSHEET_ID: "118Lk6L7rTIMgS4MM0jd5d2HFjextUExtvVD9KcTxWG4",
+  POSTER_FOLDER_ID: "14KUGAalNGxgCqTvUeR2z5St2rawy3W5O",
 
   SHEETS: {
     MEMBERS: "Anggota",
@@ -10,12 +11,14 @@ const CONFIG = {
 
   MAX_BAND_DESCRIPTION_LENGTH: 1000,
   MAX_SCHEDULE_TEXT_LENGTH: 1000,
+  MAX_PERFORMANCE_POSTER_BYTES: 5 * 1024 * 1024,
+  MAX_PERFORMANCE_POSTER_OUTPUT_BYTES: 2 * 1024 * 1024,
 
   ENUMS: {
     MEMBER_INSTRUMENTS: [],
     MEMBER_STATUSES: [],
     BAND_STATUSES: [],
     SCHEDULE_STATUSES: ["Terjadwal", "Selesai", "Dibatalkan"],
-    PERFORMANCE_STATUSES: ["Persiapan", "Siap Tampil", "Selesai", "Dibatalkan"],
+    PERFORMANCE_STATUSES: ["Persiapan", "Selesai", "Dibatalkan"],
   },
 };

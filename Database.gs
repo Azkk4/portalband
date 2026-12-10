@@ -610,6 +610,7 @@ function deleteBand(id) {
       }
     }
     assertBandNotReferencedBySchedules_(normalizedId);
+    assertBandNotReferencedByPerformances_(normalizedId);
     bandSheet.deleteRow(rowNumber);
     renumberRecords_(bandSheet, bandColumns.BandID, bandColumns.No);
     return { success: true, message: "Grup band berhasil dihapus." };

@@ -380,6 +380,7 @@
                   <img
                     id="headerLogoSevenBand"
                     alt="Logo Seven Band"
+                    crossorigin="anonymous"
                     hidden
                     onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
                   />
@@ -390,6 +391,7 @@
                   <img
                     id="headerLogoSmkn7"
                     alt="Logo SMKN 7 Baleendah"
+                    crossorigin="anonymous"
                     hidden
                     onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
                   />
@@ -413,8 +415,8 @@
                       image.hidden = false;
                       image.nextElementSibling.hidden = true;
                     };
-                    image.src = "https://drive.google.com/thumbnail?id=" +
-                      encodeURIComponent(logo.fileId) + "&sz=w512";
+                    image.src = "https://lh3.googleusercontent.com/d/" +
+                      encodeURIComponent(logo.fileId);
                   });
                 })();
               </script>

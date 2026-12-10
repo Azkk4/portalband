@@ -516,12 +516,116 @@
         .cancelSchedule(id);
     }
 
+    function initializeScheduleDatePicker(input) {
+      var panel = document.createElement("div");
+      var month = new Date();
+      panel.id = "scheduleDatePicker";
+      panel.className = "schedule-date-picker";
+      panel.hidden = true;
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "Pilih tanggal");
+      document.body.appendChild(panel);
+
+      function dateKey(date) {
+        return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") +
+          "-" + String(date.getDate()).padStart(2, "0");
+      }
+
+      function positionPanel() {
+        if (panel.hidden) return;
+        var rect = input.getBoundingClientRect();
+        var width = panel.offsetWidth;
+        var left = Math.max(10, Math.min(rect.left, window.innerWidth - width - 10));
+        var top = rect.bottom + 6;
+        if (top + panel.offsetHeight > window.innerHeight - 8 && rect.top > panel.offsetHeight + 8) {
+          top = rect.top - panel.offsetHeight - 6;
+        }
+        panel.style.left = left + "px";
+        panel.style.top = Math.max(8, top) + "px";
+      }
+
+      function renderPicker() {
+        var first = new Date(month.getFullYear(), month.getMonth(), 1);
+        var offset = (first.getDay() + 6) % 7;
+        var start = new Date(month.getFullYear(), month.getMonth(), 1 - offset);
+        var today = dateKey(new Date());
+        var weekdayNames = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+        var html = '<div class="schedule-date-picker-head">' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-mini-calendar="previous" aria-label="Bulan sebelumnya">‹</button>' +
+          '<strong class="schedule-date-picker-title">' +
+            new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(month) +
+          '</strong>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-mini-calendar="next" aria-label="Bulan berikutnya">›</button>' +
+        '</div><div class="schedule-date-picker-grid">' +
+          weekdayNames.map(function(day) { return "<span>" + day + "</span>"; }).join("");
+        for (var index = 0; index < 42; index++) {
+          var day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index);
+          var key = dateKey(day);
+          html += '<button type="button" data-mini-calendar-date="' + key + '"' +
+            (day.getMonth() !== month.getMonth() ? ' class="is-outside"' : "") +
+            (key === today ? ' data-today="true"' : "") +
+            (key === input.value ? ' data-selected="true"' : "") + '>' + day.getDate() + '</button>';
+        }
+        html += '</div><button type="button" class="btn btn-ghost btn-sm" data-mini-calendar="today">Hari Ini</button>';
+        panel.innerHTML = html;
+        panel.querySelectorAll("[data-mini-calendar-date]").forEach(function(button) {
+          button.classList.toggle("is-selected", button.getAttribute("data-selected") === "true");
+          button.classList.toggle("is-today", button.getAttribute("data-today") === "true");
+        });
+        positionPanel();
+      }
+
+      function openPicker() {
+        var parts = input.value.match(/^(\d{4})(?:-(\d{2}))?/);
+        month = parts
+          ? new Date(Number(parts[1]), parts[2] ? Number(parts[2]) - 1 : 0, 1)
+          : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+        panel.hidden = false;
+        renderPicker();
+      }
+
+      input.addEventListener("focus", openPicker);
+      input.addEventListener("click", openPicker);
+      panel.addEventListener("click", function(event) {
+        var dateButton = event.target.closest("[data-mini-calendar-date]");
+        if (dateButton) {
+          input.value = dateButton.getAttribute("data-mini-calendar-date");
+          panel.hidden = true;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          return;
+        }
+        var action = event.target.closest("[data-mini-calendar]");
+        if (!action) return;
+        var direction = action.getAttribute("data-mini-calendar");
+        if (direction === "today") {
+          month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+          input.value = dateKey(new Date());
+          panel.hidden = true;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          return;
+        }
+        month = new Date(month.getFullYear(), month.getMonth() + (direction === "next" ? 1 : -1), 1);
+        renderPicker();
+      });
+      document.addEventListener("pointerdown", function(event) {
+        if (!panel.hidden && event.target !== input && !panel.contains(event.target)) panel.hidden = true;
+      });
+      document.addEventListener("keydown", function(event) {
+        if (event.key === "Escape") panel.hidden = true;
+      });
+      window.addEventListener("resize", positionPanel);
+      window.addEventListener("scroll", positionPanel, true);
+    }
+
     function initialize() {
       if (initialized) return;
       initialized = true;
       var add = byId("btnAddSchedule");
       var body = byId("schedulesTableBody");
       if (!add || !body) return;
+      initializeScheduleDatePicker(byId("scheduleDateFilter"));
       add.addEventListener("click", function() {
         if (bands.length) showForm(null);
         else UI.toast("Tambahkan grup band sebelum membuat jadwal.", "error");
@@ -554,7 +658,12 @@
       });
       ["scheduleSearch", "scheduleDateFilter", "scheduleBandFilter", "schedulePeriodFilter"].forEach(function(id) {
         var control = byId(id);
-        control.addEventListener(id === "scheduleSearch" ? "input" : "change", renderTable);
+        control.addEventListener(id === "scheduleSearch" || id === "scheduleDateFilter" ? "input" : "change", renderTable);
+        if (id !== "scheduleSearch" && id !== "scheduleDateFilter") {
+          control.addEventListener("input", renderTable);
+        } else if (id === "scheduleDateFilter") {
+          control.addEventListener("change", renderTable);
+        }
       });
       byId("btnResetScheduleFilters").addEventListener("click", function() {
         byId("scheduleSearch").value = "";

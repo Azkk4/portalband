@@ -9,6 +9,10 @@
     var bands = [];
     var statuses = [];
     var bandNames = Object.create(null);
+    var posterDataCache = Object.create(null);
+    var posterCacheOrder = [];
+    var posterRequests = Object.create(null);
+    var posterObserver = null;
     var calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     var selectedDate = localDateString(new Date());
 
@@ -119,7 +123,6 @@
 
     function filteredPerformances() {
       var search = byId("performanceSearch").value.trim().toLowerCase();
-      var exactDate = byId("performanceDateExact").value;
       var fromDate = byId("performanceDateFrom").value;
       var toDate = byId("performanceDateTo").value;
       var bandId = byId("performanceBandFilter").value;
@@ -128,24 +131,22 @@
         var searchable = [
           item.NamaAcara,
           bandNames[item.BandID] || "",
-          item.Lokasi,
-          item.Penyelenggara
+          item.Lokasi
         ].join(" ").toLowerCase();
         return (!search || searchable.indexOf(search) !== -1) &&
-          (!exactDate || item.Tanggal === exactDate) &&
-          (!fromDate || item.Tanggal >= fromDate) &&
-          (!toDate || item.Tanggal <= toDate) &&
+          (!fromDate || item.TanggalSelesai >= fromDate) &&
+          (!toDate || item.TanggalMulai <= toDate) &&
           (!bandId || item.BandID === bandId) &&
           (!status || item.Status === status);
       }).sort(function(a, b) {
-        return (a.Tanggal + " " + a.JamMulai).localeCompare(b.Tanggal + " " + b.JamMulai);
+        return (a.TanggalMulai + " " + a.JamMulai)
+          .localeCompare(b.TanggalMulai + " " + b.JamMulai);
       });
     }
 
     function hasFilters() {
       return !!(
         byId("performanceSearch").value ||
-        byId("performanceDateExact").value ||
         byId("performanceDateFrom").value ||
         byId("performanceDateTo").value ||
         byId("performanceBandFilter").value ||
@@ -154,40 +155,143 @@
     }
 
     function statusClass(status) {
-      if (status === "Siap Tampil") return "status-ready";
       if (status === "Selesai") return "status-done";
       if (status === "Dibatalkan") return "status-cancelled";
       return "status-preparation";
     }
 
     function cardHtml(item) {
-      var image = item.PosterURL
-        ? '<img src="' + escape(item.PosterURL) + '" alt="Poster ' + escape(item.NamaAcara) +
-          '" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">' +
-          '<div class="performance-poster-placeholder" hidden><span>' +
-          UI.icon("calendar", 24) + '</span><small>Poster belum tersedia</small></div>'
+      var poster = item.PosterURL
+        ? '<img data-performance-poster="' + escape(item.PosterURL) + '" alt="Poster ' +
+          escape(item.NamaAcara) + '" loading="lazy" class="is-poster-loading">' +
+          '<div class="performance-poster-placeholder"><span>' +
+          UI.icon("calendar", 24) + '</span><small>Memuat poster...</small></div>'
         : '<div class="performance-poster-placeholder"><span>' +
           UI.icon("calendar", 24) + '</span><small>Poster belum tersedia</small></div>';
+      var dateRange = dateLabel(item.TanggalMulai, {
+        day: "numeric", month: "short", year: "numeric"
+      });
+      if (item.TanggalMulai !== item.TanggalSelesai) {
+        dateRange += " – " + dateLabel(item.TanggalSelesai, {
+          day: "numeric", month: "short", year: "numeric"
+        });
+      }
+      var cancelAction = item.Status === "Selesai" || item.Status === "Dibatalkan"
+        ? ""
+        : '<button type="button" class="btn btn-danger btn-sm" data-performance-action="cancel" data-performance-id="' +
+          escape(item.PenampilanID) + '"><span>Batalkan</span></button>';
       return '<article class="performance-card" tabindex="0" data-performance-date="' +
-        escape(item.Tanggal) + '" aria-label="Pilih tanggal ' + escape(item.NamaAcara) + '">' +
-        '<div class="performance-poster">' + image + '</div>' +
+        escape(item.TanggalMulai) + '" aria-label="Pilih tanggal ' + escape(item.NamaAcara) + '">' +
+        '<div class="performance-poster">' + poster + '</div>' +
         '<div class="performance-card-body">' +
           '<div class="performance-card-title-row"><h3>' + escape(item.NamaAcara) + '</h3>' +
             '<span class="badge ' + (item.Status === "Dibatalkan" ? "badge-amber" : "badge-indigo") +
               '">' + escape(item.Status) + '</span></div>' +
           '<div class="performance-card-band">' + escape(bandNames[item.BandID] || "Grup tidak tersedia") + '</div>' +
-          '<div class="performance-card-meta"><span>' + escape(dateLabel(item.Tanggal, {
-            day: "numeric", month: "short", year: "numeric"
-          })) + '</span><span>' + escape(item.JamMulai + "–" + item.JamSelesai) + '</span></div>' +
+          '<div class="performance-card-meta"><span>' + escape(dateRange) +
+            '</span><span>' + escape(item.JamMulai + "–" + item.JamSelesai) + '</span></div>' +
           '<div class="performance-card-location">' + escape(item.Lokasi) + '</div>' +
           '<div class="performance-card-actions">' +
             '<button type="button" class="btn btn-ghost btn-sm" data-performance-action="edit" data-performance-id="' +
               escape(item.PenampilanID) + '">' + UI.icon("edit", 14) + '<span>Edit</span></button>' +
-            '<button type="button" class="btn btn-danger btn-sm" data-performance-action="delete" data-performance-id="' +
-              escape(item.PenampilanID) + '">' + UI.icon("trash", 14) + '<span>Hapus</span></button>' +
+            cancelAction +
           '</div>' +
         '</div>' +
       '</article>';
+    }
+
+    function showPosterImage(image, dataUrl) {
+      if (!image.isConnected) return;
+      image.onload = function() {
+        image.hidden = false;
+        image.classList.remove("is-poster-loading");
+        image.nextElementSibling.hidden = true;
+      };
+      image.onerror = function() {
+        image.hidden = true;
+        image.classList.add("is-poster-loading");
+        image.nextElementSibling.hidden = false;
+        image.nextElementSibling.innerHTML =
+          '<span>' + UI.icon("calendar", 24) + '</span><small>Poster tidak tersedia</small>';
+      };
+      image.src = dataUrl;
+    }
+
+    function loadPosterImage(image) {
+      var posterRef = image.getAttribute("data-performance-poster");
+      if (!posterRef) return;
+      if (/^https?:\/\//i.test(posterRef)) {
+        showPosterImage(image, posterRef);
+        return;
+      }
+      if (posterDataCache[posterRef]) {
+        showPosterImage(image, posterDataCache[posterRef]);
+        return;
+      }
+      if (posterRequests[posterRef]) {
+        posterRequests[posterRef].push(image);
+        return;
+      }
+      posterRequests[posterRef] = [image];
+      window.google.script.run
+        .withSuccessHandler(function(result) {
+          var dataUrl = result && result.data
+            ? "data:" + result.mimeType + ";base64," + result.data
+            : "";
+          var images = posterRequests[posterRef] || [];
+          delete posterRequests[posterRef];
+          if (!dataUrl) {
+            images.forEach(function(target) {
+              if (target.isConnected) {
+                target.nextElementSibling.innerHTML =
+                  '<span>' + UI.icon("calendar", 24) + '</span><small>Poster tidak tersedia</small>';
+              }
+            });
+            return;
+          }
+          posterDataCache[posterRef] = dataUrl;
+          posterCacheOrder = posterCacheOrder.filter(function(id) { return id !== posterRef; });
+          posterCacheOrder.push(posterRef);
+          if (posterCacheOrder.length > 6) {
+            delete posterDataCache[posterCacheOrder.shift()];
+          }
+          images.forEach(function(target) { showPosterImage(target, dataUrl); });
+        })
+        .withFailureHandler(function() {
+          var images = posterRequests[posterRef] || [];
+          delete posterRequests[posterRef];
+          images.forEach(function(target) {
+            if (target.isConnected) {
+              target.nextElementSibling.innerHTML =
+                '<span>' + UI.icon("calendar", 24) + '</span><small>Poster tidak tersedia</small>';
+            }
+          });
+        })
+        .getPerformancePosterData(posterRef);
+    }
+
+    function observePosters(list) {
+      var images = list.querySelectorAll("img[data-performance-poster]");
+      if (!window.IntersectionObserver) {
+        Array.prototype.forEach.call(images, loadPosterImage);
+        return;
+      }
+      if (!posterObserver) {
+        posterObserver = new IntersectionObserver(function(entries) {
+          entries.forEach(function(entry) {
+            if (!entry.isIntersecting) return;
+            posterObserver.unobserve(entry.target);
+            loadPosterImage(entry.target);
+          });
+        }, { root: list, rootMargin: "80px" });
+      } else {
+        posterObserver.disconnect();
+      }
+      Array.prototype.forEach.call(images, function(image) {
+        var posterRef = image.getAttribute("data-performance-poster");
+        if (posterDataCache[posterRef]) showPosterImage(image, posterDataCache[posterRef]);
+        else if (!image.hasAttribute("src")) posterObserver.observe(image);
+      });
     }
 
     function renderList(filtered) {
@@ -206,6 +310,7 @@
         return;
       }
       list.innerHTML = filtered.map(cardHtml).join("");
+      observePosters(list);
     }
 
     function renderCalendar(filtered) {
@@ -225,7 +330,9 @@
       for (var index = 0; index < 42; index++) {
         var day = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
         var key = localDateString(day);
-        var dayEvents = filtered.filter(function(item) { return item.Tanggal === key; });
+        var dayEvents = filtered.filter(function(item) {
+          return item.TanggalMulai <= key && item.TanggalSelesai >= key;
+        });
         var statusMarkers = [];
         dayEvents.forEach(function(item) {
           var marker = statusClass(item.Status);
@@ -256,7 +363,9 @@
     }
 
     function renderSelectedDay(filtered) {
-      var events = filtered.filter(function(item) { return item.Tanggal === selectedDate; });
+      var events = filtered.filter(function(item) {
+        return item.TanggalMulai <= selectedDate && item.TanggalSelesai >= selectedDate;
+      });
       var container = byId("performanceSelectedDay");
       var title = '<div class="performance-selected-head"><div><h3>' +
         escape(dateLabel(selectedDate)) + '</h3><span class="panel-sub">' +
@@ -287,18 +396,16 @@
         var currentTime = String(now.getHours()).padStart(2, "0") + ":" +
           String(now.getMinutes()).padStart(2, "0");
         var upcoming = performances.filter(function(item) {
-          var activeStatus = item.Status === "Persiapan" || item.Status === "Siap Tampil";
-          return activeStatus &&
-            (item.Tanggal > currentDate ||
-              (item.Tanggal === currentDate && item.JamMulai >= currentTime));
+          return item.Status === "Persiapan" &&
+            (item.TanggalSelesai > currentDate ||
+              (item.TanggalSelesai === currentDate && item.JamSelesai >= currentTime));
         });
         kpi.textContent = String(upcoming.length);
       }
     }
 
-    function field(label, name, value, type, required, wide) {
+    function field(label, name, value, type, required) {
       var requiredAttr = required ? " required" : "";
-      var wideClass = wide ? " performance-form-wide" : "";
       var input;
       if (type === "select") {
         input = '<select class="form-control" id="performanceField' + name + '" name="' + name + '"' +
@@ -307,14 +414,11 @@
             return '<option value="' + escape(status) + '"' +
               (status === value ? " selected" : "") + ">" + escape(status) + "</option>";
           }).join("") + "</select>";
-      } else if (type === "textarea") {
-        input = '<textarea class="form-control" id="performanceField' + name + '" name="' + name +
-          '" maxlength="2000"' + requiredAttr + ">" + escape(value) + "</textarea>";
       } else {
         input = '<input class="form-control" id="performanceField' + name + '" name="' + name +
           '" type="' + type + '" value="' + escape(value) + '"' + requiredAttr + " />";
       }
-      return '<div class="form-group' + wideClass + '" data-performance-field="' + name + '">' +
+      return '<div class="form-group" data-performance-field="' + name + '">' +
         '<label class="form-label" for="performanceField' + name + '">' + escape(label) + '</label>' +
         input + '<div class="field-error" data-performance-error="' + name + '" aria-live="polite"></div></div>';
     }
@@ -330,18 +434,41 @@
             (item && item.BandID === band.BandID ? " selected" : "") + ">" +
             escape(band.NamaBand || "Nama grup tidak tersedia") + "</option>";
         }).join("") + '</select><div class="field-error" data-performance-error="BandID" aria-live="polite"></div></div>';
+      var posterField =
+        '<div class="form-group performance-form-wide" data-performance-field="Poster">' +
+          '<label class="form-label" for="performanceFieldPoster">Poster (opsional)</label>' +
+          '<input class="form-control" id="performanceFieldPoster" name="Poster" type="file"' +
+            ' accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />' +
+          '<small class="panel-sub">JPG, PNG, atau WEBP; maksimal 5 MB.</small>' +
+          '<div class="performance-poster-preview">' +
+            '<img id="performancePosterPreview" alt="Preview poster" hidden />' +
+            '<div class="performance-poster-placeholder" id="performancePosterFallback">' +
+              '<span>' + UI.icon("calendar", 24) + '</span><small>Poster belum tersedia</small>' +
+            '</div>' +
+          '</div>' +
+          '<div class="performance-crop-panel" id="performanceCropPanel" hidden>' +
+            '<p class="panel-sub">Geser gambar untuk mengatur area crop.</p>' +
+            '<canvas id="performanceCropCanvas" width="720" height="540" aria-label="Area crop poster"></canvas>' +
+            '<label class="form-label" for="performanceCropZoom">Atur pembesaran</label>' +
+            '<input class="form-control" id="performanceCropZoom" type="range" min="1" max="3" step="0.01" value="1" />' +
+            '<div class="member-form-actions">' +
+              '<button type="button" class="btn btn-ghost" data-crop-cancel>Batal</button>' +
+              '<button type="button" class="btn btn-primary" data-crop-use>Gunakan Gambar</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="field-error" data-performance-error="Poster" aria-live="polite"></div>' +
+        '</div>';
       var body =
         '<form id="performanceCrudForm" novalidate><div class="performance-form-grid">' +
           field("Nama Acara", "NamaAcara", item && item.NamaAcara, "text", true) +
           bandHtml +
-          field("Tanggal", "Tanggal", item && item.Tanggal, "date", true) +
+          field("Tanggal Mulai", "TanggalMulai", item && item.TanggalMulai, "date", true) +
+          field("Tanggal Selesai", "TanggalSelesai", item && item.TanggalSelesai, "date", true) +
           field("Jam Mulai", "JamMulai", item && item.JamMulai, "time", true) +
           field("Jam Selesai", "JamSelesai", item && item.JamSelesai, "time", true) +
           field("Lokasi", "Lokasi", item && item.Lokasi, "text", true) +
-          field("Penyelenggara", "Penyelenggara", item && item.Penyelenggara, "text", true) +
           field("Status", "Status", item ? item.Status : "Persiapan", "select", true) +
-          field("Poster URL (opsional)", "PosterURL", item && item.PosterURL, "url", false, true) +
-          field("Keterangan (opsional)", "Keterangan", item && item.Keterangan, "textarea", false, true) +
+          posterField +
         '</div><div class="member-form-actions">' +
           '<button type="button" class="btn btn-ghost" data-performance-cancel>Batal</button>' +
           '<button type="submit" class="btn btn-primary" data-performance-submit>' +
@@ -350,20 +477,203 @@
       UI.openModal(isEdit ? "Edit Jadwal Penampilan" : "Tambah Jadwal Penampilan", body);
       var form = byId("performanceCrudForm");
       var statusControl = form.elements.namedItem("Status");
+      var posterInput = form.elements.namedItem("Poster");
+      var cropPanel = byId("performanceCropPanel");
+      var cropCanvas = byId("performanceCropCanvas");
+      var cropContext = cropCanvas.getContext("2d");
+      var zoomControl = byId("performanceCropZoom");
+      var sourceImage = null;
+      var sourceFile = null;
+      var sourceUrl = "";
+      var pendingPosterUpload = null;
+      var cropState = { zoom: 1, left: 0, top: 0, width: 0, height: 0, dragging: false };
       if (!isEdit) statusControl.disabled = true;
+
+      function drawCrop(reset) {
+        if (!sourceImage) return;
+        var baseScale = Math.max(
+          cropCanvas.width / sourceImage.naturalWidth,
+          cropCanvas.height / sourceImage.naturalHeight
+        );
+        var width = sourceImage.naturalWidth * baseScale * cropState.zoom;
+        var height = sourceImage.naturalHeight * baseScale * cropState.zoom;
+        if (reset) {
+          cropState.left = (cropCanvas.width - width) / 2;
+          cropState.top = (cropCanvas.height - height) / 2;
+        } else {
+          cropState.left = Math.max(cropCanvas.width - width, Math.min(0, cropState.left));
+          cropState.top = Math.max(cropCanvas.height - height, Math.min(0, cropState.top));
+        }
+        cropState.width = width;
+        cropState.height = height;
+        cropContext.clearRect(0, 0, cropCanvas.width, cropCanvas.height);
+        cropContext.drawImage(sourceImage, cropState.left, cropState.top, width, height);
+      }
+
+      function discardCrop() {
+        if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+        sourceUrl = "";
+        sourceImage = null;
+        sourceFile = null;
+        posterInput.value = "";
+        cropPanel.hidden = true;
+      }
+
+      function showSelectedPoster(dataUrl) {
+        var preview = byId("performancePosterPreview");
+        preview.onload = function() {
+          preview.hidden = false;
+          byId("performancePosterFallback").hidden = true;
+        };
+        preview.onerror = function() {
+          preview.hidden = true;
+          byId("performancePosterFallback").hidden = false;
+        };
+        preview.src = dataUrl;
+      }
+
+      function finishCrop(blob) {
+        if (!blob || blob.size > 2 * 1024 * 1024) {
+          setFieldError(form, "Poster", "Ukuran hasil crop melebihi batas 2 MB.");
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function() {
+          pendingPosterUpload = {
+            name: sourceFile.name,
+            type: sourceFile.type,
+            size: sourceFile.size,
+            dataUrl: reader.result
+          };
+          showSelectedPoster(reader.result);
+          setFieldError(form, "Poster", "");
+          discardCrop();
+        };
+        reader.onerror = function() {
+          setFieldError(form, "Poster", "Hasil crop poster tidak dapat dibaca.");
+        };
+        reader.readAsDataURL(blob);
+      }
+
+      function exportCrop(scale, quality) {
+        var output = document.createElement("canvas");
+        output.width = Math.round(1200 * scale);
+        output.height = Math.round(900 * scale);
+        output.getContext("2d").drawImage(cropCanvas, 0, 0, output.width, output.height);
+        output.toBlob(function(blob) {
+          if (!blob) {
+            setFieldError(form, "Poster", "Browser gagal memproses hasil crop.");
+          } else if (blob.size > 2 * 1024 * 1024 && scale > 0.6) {
+            exportCrop(scale - 0.2, Math.max(0.55, quality - 0.12));
+          } else {
+            finishCrop(blob);
+          }
+        }, "image/webp", quality);
+      }
+
+      function validateUploadFile(file) {
+        var extension = String(file.name || "").match(/\.([a-z0-9]+)$/i);
+        var types = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+        var expectedType = extension && types[extension[1].toLowerCase()];
+        if (!expectedType || file.type !== expectedType) {
+          return "Pilih file JPG, JPEG, PNG, atau WEBP yang valid.";
+        }
+        if (!file.size || file.size > 5 * 1024 * 1024) {
+          return "Ukuran file poster maksimal 5 MB.";
+        }
+        return "";
+      }
+
+      posterInput.addEventListener("change", function() {
+        var file = posterInput.files && posterInput.files[0];
+        if (!file) return;
+        var message = validateUploadFile(file);
+        if (message) {
+          discardCrop();
+          setFieldError(form, "Poster", message);
+          return;
+        }
+        if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+        sourceFile = file;
+        sourceUrl = URL.createObjectURL(file);
+        sourceImage = new Image();
+        sourceImage.onload = function() {
+          cropState.zoom = 1;
+          zoomControl.value = "1";
+          cropPanel.hidden = false;
+          drawCrop(true);
+          setFieldError(form, "Poster", "");
+        };
+        sourceImage.onerror = function() {
+          setFieldError(form, "Poster", "File poster tidak dapat dibuka sebagai gambar.");
+          discardCrop();
+        };
+        sourceImage.src = sourceUrl;
+      });
+      zoomControl.addEventListener("input", function() {
+        var centerX = cropState.width
+          ? (cropCanvas.width / 2 - cropState.left) / cropState.width
+          : 0.5;
+        var centerY = cropState.height
+          ? (cropCanvas.height / 2 - cropState.top) / cropState.height
+          : 0.5;
+        cropState.zoom = Number(zoomControl.value);
+        if (sourceImage) {
+          var baseScale = Math.max(
+            cropCanvas.width / sourceImage.naturalWidth,
+            cropCanvas.height / sourceImage.naturalHeight
+          );
+          cropState.left = cropCanvas.width / 2 -
+            centerX * sourceImage.naturalWidth * baseScale * cropState.zoom;
+          cropState.top = cropCanvas.height / 2 -
+            centerY * sourceImage.naturalHeight * baseScale * cropState.zoom;
+        }
+        drawCrop(false);
+      });
+      cropCanvas.addEventListener("pointerdown", function(event) {
+        cropState.dragging = true;
+        cropState.pointerX = event.clientX;
+        cropState.pointerY = event.clientY;
+        cropCanvas.setPointerCapture(event.pointerId);
+      });
+      cropCanvas.addEventListener("pointermove", function(event) {
+        if (!cropState.dragging) return;
+        var rect = cropCanvas.getBoundingClientRect();
+        cropState.left += (event.clientX - cropState.pointerX) * cropCanvas.width / rect.width;
+        cropState.top += (event.clientY - cropState.pointerY) * cropCanvas.height / rect.height;
+        cropState.pointerX = event.clientX;
+        cropState.pointerY = event.clientY;
+        drawCrop(false);
+      });
+      cropCanvas.addEventListener("pointerup", function() { cropState.dragging = false; });
+      cropCanvas.addEventListener("pointercancel", function() { cropState.dragging = false; });
+      form.querySelector("[data-crop-cancel]").addEventListener("click", discardCrop);
+      form.querySelector("[data-crop-use]").addEventListener("click", function() {
+        if (sourceImage) exportCrop(1, 0.84);
+      });
+      if (item && item.PosterURL) {
+        var existingPreview = byId("performancePosterPreview");
+        existingPreview.setAttribute("data-performance-poster", item.PosterURL);
+        loadPosterImage(existingPreview);
+      }
       form.querySelector("[data-performance-cancel]").addEventListener("click", UI.closeModal);
       form.addEventListener("input", function(event) {
         var control = event.target;
-        if (control && control.name) validateField(form, control.name);
+        if (control && control.name && control.name !== "Poster") validateField(form, control.name);
       });
       form.addEventListener("change", function(event) {
         var control = event.target;
-        if (control && control.name) validateField(form, control.name);
+        if (control && control.name && control.name !== "Poster") validateField(form, control.name);
       });
       form.addEventListener("submit", function(event) {
         event.preventDefault();
         var validation = validateForm(form, isEdit);
         if (!validation.valid) return;
+        if (sourceFile) {
+          setFieldError(form, "Poster", "Pilih Gunakan Gambar atau batalkan crop sebelum menyimpan.");
+          return;
+        }
+        if (pendingPosterUpload) validation.values.posterUpload = pendingPosterUpload;
         var submit = form.querySelector("[data-performance-submit]");
         var cancel = form.querySelector("[data-performance-cancel]");
         submit.disabled = true;
@@ -400,20 +710,36 @@
     function formValues(form, isEdit) {
       var values = {};
       new FormData(form).forEach(function(value, key) {
-        values[key] = String(value).trim();
+        if (typeof value === "string") values[key] = value.trim();
       });
       if (!isEdit) values.Status = "Persiapan";
       return values;
     }
 
+    function isValidDate(value) {
+      var match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!match) return false;
+      var date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+      return date.getUTCFullYear() === Number(match[1]) &&
+        date.getUTCMonth() === Number(match[2]) - 1 &&
+        date.getUTCDate() === Number(match[3]);
+    }
+
     function formErrors(values) {
       var errors = {};
-      ["NamaAcara", "BandID", "Tanggal", "JamMulai", "JamSelesai", "Lokasi", "Penyelenggara", "Status"]
-        .forEach(function(name) {
-          if (!values[name]) errors[name] = "Bagian ini wajib diisi.";
-        });
-      if (values.Tanggal && !/^\d{4}-\d{2}-\d{2}$/.test(values.Tanggal)) {
-        errors.Tanggal = "Tanggal harus valid.";
+      ["NamaAcara", "BandID", "TanggalMulai", "TanggalSelesai", "JamMulai",
+        "JamSelesai", "Lokasi", "Status"].forEach(function(name) {
+        if (!values[name]) errors[name] = "Bagian ini wajib diisi.";
+      });
+      if (values.TanggalMulai && !isValidDate(values.TanggalMulai)) {
+        errors.TanggalMulai = "Tanggal mulai harus valid.";
+      }
+      if (values.TanggalSelesai && !isValidDate(values.TanggalSelesai)) {
+        errors.TanggalSelesai = "Tanggal selesai harus valid.";
+      }
+      if (isValidDate(values.TanggalMulai) && isValidDate(values.TanggalSelesai) &&
+          values.TanggalSelesai < values.TanggalMulai) {
+        errors.TanggalSelesai = "Tanggal selesai tidak boleh lebih awal daripada tanggal mulai.";
       }
       if (values.JamMulai && !/^([01]\d|2[0-3]):([0-5]\d)$/.test(values.JamMulai)) {
         errors.JamMulai = "Jam mulai harus valid.";
@@ -421,13 +747,12 @@
       if (values.JamSelesai && !/^([01]\d|2[0-3]):([0-5]\d)$/.test(values.JamSelesai)) {
         errors.JamSelesai = "Jam selesai harus valid.";
       }
-      if (values.JamMulai && values.JamSelesai && values.JamSelesai <= values.JamMulai) {
-        errors.JamSelesai = "Jam selesai harus lebih besar dari jam mulai.";
+      if (values.TanggalMulai && values.TanggalMulai === values.TanggalSelesai &&
+          values.JamMulai && values.JamSelesai && values.JamSelesai <= values.JamMulai) {
+        errors.JamSelesai = "Jam selesai harus lebih besar dari jam mulai jika tanggal sama.";
       }
-      if (values.PosterURL &&
-          (!/^https?:\/\/[^\s/?#]+(?:\/[^\s]*)?$/i.test(values.PosterURL) ||
-           !/\.(?:jpe?g|png|gif|webp|avif|bmp|svg)(?:[?#].*)?$/i.test(values.PosterURL))) {
-        errors.PosterURL = "Masukkan URL gambar HTTP atau HTTPS yang valid.";
+      if (values.Status && statuses.indexOf(values.Status) === -1) {
+        errors.Status = "Status harus dipilih dari opsi yang tersedia.";
       }
       return errors;
     }
@@ -457,27 +782,26 @@
       return { valid: Object.keys(errors).length === 0, values: values };
     }
 
-    function removePerformance(id) {
-      UI.openModal("Menghapus Penampilan", '<div class="confirm-msg">Menghapus jadwal penampilan...</div>');
+    function cancelPerformance(id) {
+      UI.openModal("Membatalkan Penampilan", '<div class="confirm-msg">Membatalkan penampilan...</div>');
       UI.setModalBusy(true);
       window.google.script.run
         .withSuccessHandler(function(response) {
           UI.setModalBusy(false);
+          UI.closeModal();
           if (!response || !response.success) {
-            UI.closeModal();
-            UI.toast(response && response.message || "Penampilan gagal dihapus.", "error");
+            UI.toast(response && response.message || "Penampilan gagal dibatalkan.", "error");
             return;
           }
-          UI.closeModal();
-          UI.toast(response.message || "Penampilan berhasil dihapus.", "success");
+          UI.toast(response.message || "Penampilan berhasil dibatalkan.", "success");
           load();
         })
         .withFailureHandler(function(error) {
           UI.setModalBusy(false);
           UI.closeModal();
-          UI.toast(error && error.message || "Penampilan gagal dihapus.", "error");
+          UI.toast(error && error.message || "Penampilan gagal dibatalkan.", "error");
         })
-        .deletePerformance(id);
+        .cancelPerformance(id);
     }
 
     function selectDate(date) {
@@ -496,11 +820,19 @@
       });
       byId("performanceFilters").addEventListener("input", render);
       byId("performanceFilters").addEventListener("change", render);
+      var filterStart = byId("performanceDateFrom");
+      var filterEnd = byId("performanceDateTo");
+      function syncFilterDateBounds() {
+        filterEnd.min = filterStart.value || "";
+        filterStart.max = filterEnd.value || "";
+      }
+      filterStart.addEventListener("change", syncFilterDateBounds);
+      filterEnd.addEventListener("change", syncFilterDateBounds);
       byId("btnResetPerformanceFilters").addEventListener("click", function() {
         byId("performanceSearch").value = "";
-        byId("performanceDateExact").value = "";
         byId("performanceDateFrom").value = "";
         byId("performanceDateTo").value = "";
+        syncFilterDateBounds();
         byId("performanceBandFilter").value = "";
         byId("performanceStatusFilter").value = "";
         render();
@@ -520,11 +852,11 @@
             showForm(item);
           } else {
             UI.confirm({
-              title: "Hapus Jadwal Penampilan",
-              message: "Hapus penampilan ini dari Google Sheets? Tindakan ini tidak dapat dibatalkan.",
-              confirmText: "Hapus Penampilan",
+              title: "Batalkan Jadwal Penampilan",
+              message: "Status penampilan akan diubah menjadi Dibatalkan. Data tidak akan dihapus.",
+              confirmText: "Batalkan Penampilan",
               danger: true,
-              onConfirm: function() { removePerformance(item.PenampilanID); }
+              onConfirm: function() { cancelPerformance(item.PenampilanID); }
             });
           }
           return;
